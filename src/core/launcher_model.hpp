@@ -41,6 +41,7 @@ public:
 
     void showFlash(const QString& text);
     void refresh();
+    void resetToRoot();
 
     QString query() const { return m_query; }
     void setQuery(const QString& query);

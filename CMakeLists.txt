@@ -48,6 +48,9 @@ add_library(hello_lib STATIC
   src/search/apps_source.cpp
   src/search/commands_source.cpp
   src/search/register_search.cpp
+  src/features/uninstall/planner.cpp
+  src/features/uninstall/executor.cpp
+  src/features/uninstall/uninstall_mode.cpp
   src/register.cpp
 )
 target_include_directories(hello_lib PUBLIC src)
