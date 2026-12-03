@@ -4,6 +4,8 @@
 #include <QString>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantList>
+#include <QVariantMap>
 #include <vector>
 
 #include "core/item_model.hpp"
@@ -24,6 +26,13 @@ class LauncherModel : public QObject {
     Q_PROPERTY(ItemModel* items READ items CONSTANT)
     Q_PROPERTY(int selected READ selected WRITE select NOTIFY selectedChanged)
     Q_PROPERTY(QString flash READ flash NOTIFY flashChanged)
+    Q_PROPERTY(QString title READ title NOTIFY modeChanged)
+    // Actions de l'élément sélectionné : [{kind, title, shortcut}], principale d'abord.
+    Q_PROPERTY(QVariantList actions READ actions NOTIFY selectedChanged)
+    // Élément sélectionné vu par l'interface : {kindIcon, kindLabel} ; vide sans sélection.
+    Q_PROPERTY(QVariantMap current READ current NOTIFY selectedChanged)
+    // Nombre d'éléments de tête montrés en tuiles (« Récents » de la racine, requête vide).
+    Q_PROPERTY(int tileCount READ tileCount NOTIFY selectedChanged)
 
 public:
     static constexpr int SCORED_LIMIT = 40;
@@ -55,6 +64,10 @@ public:
     void select(int index);
     const Item* selectedItem() const { return m_items.at(m_selected); }
     QString flash() const { return m_flash; }
+    QString title() const;
+    QVariantList actions() const;
+    QVariantMap current() const;
+    int tileCount() const;
 
 signals:
     void requestHide(bool tint);

@@ -1,5 +1,8 @@
 import QtQuick
+import Hello
+import Hello.Core
 
+// Une ligne : icône, titre blanc puis sous-titre gris sur la même ligne, type aligné à droite.
 Item {
     id: row
 
@@ -9,95 +12,92 @@ Item {
     required property var accessory
     required property string iconKind
     required property string iconName
-    required property string iconColor
+    required property string glyph
+    required property string kindTitle
     required property var checked
 
     signal clicked()
 
     readonly property bool current: ListView.isCurrentItem
-    readonly property int iconSize: 26
+    readonly property bool tiled: index < Launcher.tileCount
 
-    height: Theme.rowHeight
+    visible: !tiled
+    height: tiled ? 0 : Theme.rowHeight
 
-    Rectangle {
+    Loader {
+        id: selection
         anchors.fill: parent
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
-        radius: Theme.radius / 2
-        color: row.current ? Theme.selection : "transparent"
+        anchors.leftMargin: Theme.spacing
+        anchors.rightMargin: Theme.spacing
+        source: Theme.styleComponent("Selection")
     }
 
-    Item {
+    Binding {
+        target: selection.item
+        property: "selected"
+        value: row.current
+        when: selection.status === Loader.Ready
+    }
+
+    Binding {
+        target: selection.item
+        property: "hovered"
+        value: mouse.containsMouse
+        when: selection.status === Loader.Ready
+    }
+
+    RowIcon {
         id: icon
-        x: 22
+        x: Theme.padding
         anchors.verticalCenter: parent.verticalCenter
-        width: row.iconSize
-        height: row.iconSize
-
-        Image {
-            anchors.fill: parent
-            visible: row.iconKind !== "text"
-            sourceSize: Qt.size(width, height)
-            asynchronous: row.iconKind === "image"
-            fillMode: Image.PreserveAspectFit
-            source: {
-                const name = encodeURIComponent(row.iconName)
-                if (row.iconKind === "text" || row.iconName === "")
-                    return ""
-                if (row.iconKind === "symbol")
-                    return `image://hello/symbol/${encodeURIComponent(row.iconColor)}/${name}`
-                return `image://hello/${row.iconKind}/${name}`
-            }
-        }
-
-        Text {
-            anchors.centerIn: parent
-            visible: row.iconKind === "text"
-            text: row.iconName
-            color: Theme.text
-            font.pixelSize: row.iconSize * 0.8
-        }
+        width: Theme.iconSize
+        height: Theme.iconSize
+        iconKind: row.iconKind
+        iconName: row.iconName
+        glyph: row.glyph
     }
 
     Text {
         id: titleText
         anchors.left: icon.right
-        anchors.leftMargin: 12
+        anchors.leftMargin: Theme.spacing * 1.2
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, row.width - x - accessoryText.width - 48)
+        width: Math.min(implicitWidth, typeText.x - x - Theme.spacing * 2)
         text: row.title
         color: row.current ? Theme.selectionText : Theme.text
         font.family: Theme.fontFamily
-        font.pixelSize: 15 * Theme.textScale
+        font.pixelSize: Theme.rowFontSize
         elide: Text.ElideRight
     }
 
     Text {
         anchors.left: titleText.right
-        anchors.leftMargin: 8
-        anchors.right: accessoryText.left
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: Theme.spacing * 0.6
+        anchors.right: typeText.left
+        anchors.rightMargin: Theme.spacing * 1.2
+        anchors.baseline: titleText.baseline
         text: row.subtitle ?? ""
         color: Theme.textDim
         font.family: Theme.fontFamily
-        font.pixelSize: 14 * Theme.textScale
+        font.pixelSize: Theme.rowFontSize
         elide: Text.ElideRight
     }
 
     Text {
-        id: accessoryText
+        id: typeText
         anchors.right: parent.right
-        anchors.rightMargin: 22
-        anchors.verticalCenter: parent.verticalCenter
-        text: row.checked === true ? "✓" : (row.accessory ?? "")
+        anchors.rightMargin: Theme.padding
+        anchors.baseline: titleText.baseline
+        text: row.checked === true ? "✓" : (row.accessory ?? row.kindTitle)
         color: Theme.textDim
         font.family: Theme.fontFamily
-        font.pixelSize: 13 * Theme.textScale
+        font.pixelSize: Theme.rowFontSize
     }
 
     MouseArea {
+        id: mouse
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: row.clicked()
     }
 }

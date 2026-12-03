@@ -173,7 +173,7 @@ private slots:
         auto* mode = new FakeMode;
         registries.addMode(mode);
         LauncherModel model(registries);
-        QCOMPARE(model.placeholder(), QStringLiteral("Rechercher une app ou une commande…"));
+        QCOMPARE(model.placeholder(), QStringLiteral("Tape pour chercher…"));
         model.setQuery(QStringLiteral("abc"));
 
         QSignalSpy modeSpy(&model, &LauncherModel::modeChanged);
@@ -371,6 +371,122 @@ private slots:
         QCOMPARE(get("checked").toBool(), true);
         QCOMPARE(get("hasSecondary").toBool(), true);
         QCOMPARE(get("hasTertiary").toBool(), false);
+    }
+
+    void actionsListsEveryAvailableAction() {
+        Registries registries;
+        class Source : public RootSource {
+        public:
+            Placement placement() const override { return Placement::Leading; }
+            std::vector<Item> items(const RootQuery&, const std::vector<Item>&) override {
+                Item full = makeItem(QStringLiteral("full"));
+                full.secondary = Action{QStringLiteral("Afficher le lanceur"), [] {}};
+                full.tertiary = Action{QStringLiteral("Quitter l'app"), [] {}};
+                full.copyText = QStringLiteral("texte");
+                full.remove = Action{QStringLiteral("Désinstaller"), [] {}};
+                return {full, makeItem(QStringLiteral("simple"))};
+            }
+        };
+        registries.addRootSource(std::make_unique<Source>());
+        LauncherModel model(registries);
+        model.setQuery(QStringLiteral("x"));
+
+        const auto field = [](const QVariant& v, const char* key) { return v.toMap().value(key).toString(); };
+        QVariantList actions = model.actions();
+        QCOMPARE(actions.size(), 5);
+        const QStringList kinds{"primary", "secondary", "tertiary", "copy", "remove"};
+        const QStringList titles{"Ouvrir", "Afficher le lanceur", "Quitter l'app", "Copier", "Désinstaller"};
+        const QStringList keys{"↵", "Ctrl ↵", "Alt ↵", "⇧ ↵", "⇧ Suppr"};
+        for (int i = 0; i < 5; ++i) {
+            QCOMPARE(field(actions[i], "kind"), kinds[i]);
+            QCOMPARE(field(actions[i], "title"), titles[i]);
+            QCOMPARE(field(actions[i], "shortcut"), keys[i]);
+        }
+
+        QSignalSpy spy(&model, &LauncherModel::selectedChanged);
+        model.move(1);
+        QCOMPARE(spy.count(), 1);
+        actions = model.actions();
+        QCOMPARE(actions.size(), 1);
+        QCOMPARE(field(actions[0], "title"), QStringLiteral("Ouvrir"));
+    }
+
+    void actionsEmptyWithoutItems() {
+        Registries registries;
+        LauncherModel model(registries);
+        model.setQuery(QStringLiteral("x"));
+        QVERIFY(model.actions().isEmpty());
+        QVERIFY(model.current().isEmpty());
+    }
+
+    void currentDescribesSelectedKind() {
+        Registries registries;
+        class Source : public RootSource {
+        public:
+            Placement placement() const override { return Placement::Leading; }
+            std::vector<Item> items(const RootQuery&, const std::vector<Item>&) override {
+                Item a = makeItem(QStringLiteral("a"));
+                a.kind = ItemKind::Terminal;
+                Item b = makeItem(QStringLiteral("b"));
+                b.kind = ItemKind::Folder;
+                return {a, b};
+            }
+        };
+        registries.addRootSource(std::make_unique<Source>());
+        LauncherModel model(registries);
+        model.setQuery(QStringLiteral("x"));
+        QCOMPARE(model.current().value("kindLabel").toString(), QStringLiteral("terminal"));
+        QCOMPARE(model.current().value("kindIcon").toString(), QStringLiteral("hello-terminal-symbolic"));
+        QCOMPARE(model.current().value("glyph").toString(), QStringLiteral("hello-terminal-symbolic"));
+        model.move(1);
+        QCOMPARE(model.current().value("kindLabel").toString(), QStringLiteral("dossier"));
+    }
+
+    void titleFollowsMode() {
+        Registries registries;
+        auto* mode = new FakeMode;
+        registries.addMode(mode);
+        LauncherModel model(registries);
+        QCOMPARE(model.title(), QStringLiteral("Hello"));
+        QSignalSpy spy(&model, &LauncherModel::modeChanged);
+        model.enter(QStringLiteral("fake"));
+        QCOMPARE(model.title(), QStringLiteral("Faux"));
+        QVERIFY(spy.count() >= 1);
+    }
+
+    void tileCountCountsLeadingRecents() {
+        Registries registries;
+        class Suggestions : public RootSource {
+        public:
+            Placement placement() const override { return Placement::Intercept; }
+            std::optional<std::vector<Item>> intercept(const RootQuery& q) override {
+                if (!q.trimmed.isEmpty()) return std::nullopt;
+                std::vector<Item> out;
+                for (const char* id : {"r1", "r2", "r3", "r4"}) {
+                    Item item = makeItem(QString::fromLatin1(id));
+                    item.section = QStringLiteral("Récents");
+                    out.push_back(item);
+                }
+                Item cmd = makeItem(QStringLiteral("c"));
+                cmd.section = QStringLiteral("Commandes");
+                out.push_back(cmd);
+                return out;
+            }
+        };
+        registries.addRootSource(std::make_unique<Suggestions>());
+        registries.addRootSource(std::make_unique<ScoredSource>(std::vector<int>{1}));
+        LauncherModel model(registries);
+        model.refresh();
+        QCOMPARE(model.tileCount(), 4);
+        model.setQuery(QStringLiteral("x"));
+        QCOMPARE(model.tileCount(), 0);
+        model.setQuery(QString());
+        QCOMPARE(model.tileCount(), 4);
+
+        auto* mode = new FakeMode;
+        registries.addMode(mode);
+        model.enter(QStringLiteral("fake"));
+        QCOMPARE(model.tileCount(), 0);
     }
 };
 

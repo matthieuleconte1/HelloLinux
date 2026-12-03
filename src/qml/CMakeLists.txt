@@ -1,4 +1,5 @@
 # Module QML « Hello » : un fichier QML ajouté ici est chargé par l'exécutable (plugin statique).
+qt_policy(SET QTP0004 NEW)
 qt_add_library(hello_qml STATIC)
 set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hello_qml
@@ -8,7 +9,16 @@ qt_add_qml_module(hello_qml
   QML_FILES
     Main.qml
     Panel.qml
+    SearchField.qml
+    KindBadge.qml
+    RowIcon.qml
     ResultList.qml
     ResultRow.qml
+    RecentTiles.qml
+    Footer.qml
+    Keycap.qml
+    ActionsMenu.qml
     Theme.qml
+    style/default/Selection.qml
+    style/default/Background.qml
 )

@@ -1,5 +1,7 @@
 #include "core/item_model.hpp"
 
+#include "core/kind_icons.hpp"
+
 namespace hello {
 
 namespace {
@@ -46,6 +48,14 @@ QVariant ItemModel::data(const QModelIndex& index, int role) const {
         return item->secondary.has_value();
     case HasTertiaryRole:
         return item->tertiary.has_value();
+    case KindIconRole:
+        return kindIcon(item->kind);
+    case KindLabelRole:
+        return kindLabel(item->kind);
+    case KindTitleRole:
+        return kindTitle(item->kind);
+    case GlyphRole:
+        return rowGlyph(*item);
     default:
         return {};
     }
@@ -53,12 +63,21 @@ QVariant ItemModel::data(const QModelIndex& index, int role) const {
 
 QHash<int, QByteArray> ItemModel::roleNames() const {
     return {
-        {ItemIdRole, "itemId"},           {TitleRole, "title"},
-        {SubtitleRole, "subtitle"},       {SectionRole, "section"},
-        {AccessoryRole, "accessory"},     {IconKindRole, "iconKind"},
-        {IconNameRole, "iconName"},       {IconColorRole, "iconColor"},
-        {CheckedRole, "checked"},         {HasSecondaryRole, "hasSecondary"},
+        {ItemIdRole, "itemId"},
+        {TitleRole, "title"},
+        {SubtitleRole, "subtitle"},
+        {SectionRole, "section"},
+        {AccessoryRole, "accessory"},
+        {IconKindRole, "iconKind"},
+        {IconNameRole, "iconName"},
+        {IconColorRole, "iconColor"},
+        {CheckedRole, "checked"},
+        {HasSecondaryRole, "hasSecondary"},
         {HasTertiaryRole, "hasTertiary"},
+        {KindIconRole, "kindIcon"},
+        {KindLabelRole, "kindLabel"},
+        {KindTitleRole, "kindTitle"},
+        {GlyphRole, "glyph"},
     };
 }
 

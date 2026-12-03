@@ -4,6 +4,7 @@
 #include <iterator>
 #include <ranges>
 
+#include "core/kind_icons.hpp"
 #include "core/registries.hpp"
 #include "search/fuzzy.hpp"
 
@@ -12,7 +13,15 @@ namespace hello {
 namespace {
 
 const QString ROOT = QStringLiteral("root");
-const QString ROOT_PLACEHOLDER = QStringLiteral("Rechercher une app ou une commande…");
+const QString ROOT_PLACEHOLDER = QStringLiteral("Tape pour chercher…");
+const QString ROOT_TITLE = QStringLiteral("Hello");
+const QString RECENTS = QStringLiteral("Récents");
+
+QVariantMap describe(const QString& kind, const QString& title, const QString& shortcut) {
+    return {{QStringLiteral("kind"), kind},
+            {QStringLiteral("title"), title},
+            {QStringLiteral("shortcut"), shortcut}};
+}
 
 void append(std::vector<Item>& out, std::vector<Item> more) {
     out.reserve(out.size() + more.size());
@@ -45,6 +54,41 @@ QString LauncherModel::emptyText() const {
 
 QUrl LauncherModel::view() const {
     return m_mode ? m_mode->view() : QUrl();
+}
+
+QString LauncherModel::title() const {
+    return m_mode ? m_mode->title() : ROOT_TITLE;
+}
+
+QVariantList LauncherModel::actions() const {
+    const Item* item = selectedItem();
+    if (!item) return {};
+    QVariantList out;
+    out.append(describe(QStringLiteral("primary"), item->primary.title, QStringLiteral("↵")));
+    if (item->secondary)
+        out.append(describe(QStringLiteral("secondary"), item->secondary->title, QStringLiteral("Ctrl ↵")));
+    if (item->tertiary)
+        out.append(describe(QStringLiteral("tertiary"), item->tertiary->title, QStringLiteral("Alt ↵")));
+    if (item->copyText)
+        out.append(describe(QStringLiteral("copy"), QStringLiteral("Copier"), QStringLiteral("⇧ ↵")));
+    if (item->remove)
+        out.append(describe(QStringLiteral("remove"), item->remove->title, QStringLiteral("⇧ Suppr")));
+    return out;
+}
+
+QVariantMap LauncherModel::current() const {
+    const Item* item = selectedItem();
+    if (!item) return {};
+    return {{QStringLiteral("kindIcon"), kindIcon(item->kind)},
+            {QStringLiteral("kindLabel"), kindLabel(item->kind)},
+            {QStringLiteral("glyph"), rowGlyph(*item)}};
+}
+
+int LauncherModel::tileCount() const {
+    if (m_mode || !m_query.trimmed().isEmpty()) return 0;
+    const auto& items = m_items.items();
+    const auto end = std::ranges::find_if(items, [](const Item& item) { return item.section != RECENTS; });
+    return static_cast<int>(std::distance(items.begin(), end));
 }
 
 void LauncherModel::setQuery(const QString& query) {
