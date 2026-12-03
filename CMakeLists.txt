@@ -73,7 +73,8 @@ endif()
 
 file(GLOB HELLO_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS data/icons/*.svg)
 qt_add_resources(hello_lib "hello_icons" PREFIX "/" FILES ${HELLO_ICONS})
-qt_add_resources(hello_lib "hello_fonts" PREFIX "/" FILES data/fonts/Newsreader.ttf data/fonts/Onest.ttf)
+qt_add_resources(hello_lib "hello_fonts" PREFIX "/" FILES data/fonts/Newsreader.ttf data/fonts/Onest.ttf data/fonts/OFL.txt
+    data/icons/LICENSE-phosphor)
 
 qt_add_executable(hello src/main.cpp)
 target_link_libraries(hello PRIVATE hello_lib)
