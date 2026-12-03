@@ -53,6 +53,8 @@ public:
     virtual std::vector<Item> items(const QString& query) = 0;
     // Composant QML propre (grille, sortie terminal, IA) ; vide = ResultList.
     virtual QUrl view() const { return {}; }
+    // Action Tab spécifique au mode ; false = complétion par défaut de l'item.
+    virtual bool onComplete() { return false; }
 
 signals:
     void itemsChanged();

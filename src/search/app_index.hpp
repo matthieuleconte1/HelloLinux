@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <chrono>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -49,6 +50,10 @@ public:
     void invalidateRunning();
     void quit(const QList<int>& pids);
 
+    using UninstallHandler = std::function<void(const App&)>;
+    void setUninstallHandler(UninstallHandler handler) { m_uninstallHandler = std::move(handler); }
+    const UninstallHandler& uninstallHandler() const { return m_uninstallHandler; }
+
 signals:
     void appsChanged();
 
@@ -62,6 +67,7 @@ private:
 
     mutable std::chrono::steady_clock::time_point m_runningAt{};
     mutable QHash<QString, QList<int>> m_runningCache;
+    UninstallHandler m_uninstallHandler;
 };
 
 } // namespace hello

@@ -119,14 +119,23 @@ void LauncherModel::activate(const QString& kind) {
 }
 
 void LauncherModel::complete() {
+    if (m_mode && m_mode->onComplete()) return;
     const Item* item = selectedItem();
     if (item && item->completion) setQuery(*item->completion);
 }
 
 void LauncherModel::showFlash(const QString& text) {
     m_flash = text;
-    m_flashTimer.start();
+    if (text.isEmpty())
+        m_flashTimer.stop();
+    else
+        m_flashTimer.start();
     emit flashChanged();
+}
+
+void LauncherModel::resetToRoot() {
+    m_stack.clear();
+    switchTo(nullptr, QString());
 }
 
 void LauncherModel::refresh() {

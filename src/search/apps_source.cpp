@@ -49,6 +49,10 @@ Item makeAppItem(const App& app, const QList<int>& pids, const QString& query, A
                                }};
     }
 
+    if (const auto& onUninstall = apps.uninstallHandler()) {
+        item.remove = Action{QStringLiteral("Désinstaller"), [app, onUninstall] { onUninstall(app); }};
+    }
+
     return item;
 }
 
