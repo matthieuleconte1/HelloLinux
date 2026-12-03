@@ -48,6 +48,10 @@ add_library(hello_lib STATIC
   src/search/apps_source.cpp
   src/search/commands_source.cpp
   src/search/register_search.cpp
+  src/text/markdown.cpp
+  src/text/latex_parser.cpp
+  src/text/latex_layout.cpp
+  src/text/markdown_view.cpp
   src/register.cpp
 )
 target_include_directories(hello_lib PUBLIC src)

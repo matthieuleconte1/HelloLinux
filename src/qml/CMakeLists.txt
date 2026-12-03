@@ -11,4 +11,5 @@ qt_add_qml_module(hello_qml
     ResultList.qml
     ResultRow.qml
     Theme.qml
+    text/MarkdownView.qml
 )
