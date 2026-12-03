@@ -10,7 +10,7 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 | 0 · Squelette | Claude | ✅ fusionnée (emoji perdus dans les JSON : corrigé) |
 | 1 · Recherche, frécence, apps | Gemini | ✅ fusionnée (apps fantômes, X-GNOME-FullName : corrigés) |
 | 2 · Système et mise à jour | Claude | en cours |
-| 3 · Design Pond | Claude | en cours |
+| 3 · Design Pond | Claude | ✅ fusionnée (captures : carte, tuiles, icône d’action dans le champ, pilule ; licence OFL ajoutée) |
 | 4 · Presse-papiers, emoji, couleurs | Gemini | en cours |
 | 5 · Fichiers, shell, processus | Gemini | en cours |
 | 6 · Désinstallation | Gemini | ✅ fusionnée (un paquet système partait en silence avec -y : remis dans le terminal comme la 2.1) |
