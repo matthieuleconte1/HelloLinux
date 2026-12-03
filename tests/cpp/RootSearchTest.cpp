@@ -74,7 +74,7 @@ private slots:
         QCOMPARE(first->kind, ItemKind::App);
     }
 
-    void learnedQueryPromotesFilesBeforeFirefox() {
+    void learnedQueryPromotesFirefoxBeforeFiles() {
         QTemporaryDir tmp;
         ScopedEnv xdgCfg("XDG_CONFIG_HOME", tmp.filePath(QStringLiteral("cfg")).toUtf8());
         ScopedEnv xdgData("XDG_DATA_HOME", tmp.filePath(QStringLiteral("data")).toUtf8());
@@ -88,17 +88,24 @@ private slots:
         registerSearch(ctx);
 
         auto& usage = ctx.service<Usage>();
-        usage.record(QStringLiteral("app:files.desktop"), QStringLiteral("f"));
-        usage.record(QStringLiteral("app:files.desktop"), QStringLiteral("f"));
-        usage.record(QStringLiteral("app:files.desktop"), QStringLiteral("f"));
+        // Sans usage, « f » classe Files (896) devant Firefox (894) : l'apprentissage doit inverser l'ordre.
+        ctx.launcher().setQuery(QStringLiteral("f"));
+        QStringList before = itemIds(ctx.launcher());
+        QVERIFY(before.indexOf(QStringLiteral("app:files.desktop")) <
+                before.indexOf(QStringLiteral("app:firefox.desktop")));
 
+        usage.record(QStringLiteral("app:firefox.desktop"), QStringLiteral("f"));
+        usage.record(QStringLiteral("app:firefox.desktop"), QStringLiteral("f"));
+        usage.record(QStringLiteral("app:firefox.desktop"), QStringLiteral("f"));
+
+        ctx.launcher().setQuery(QString());
         ctx.launcher().setQuery(QStringLiteral("f"));
         const QStringList ids = itemIds(ctx.launcher());
         const qsizetype filesIdx = ids.indexOf(QStringLiteral("app:files.desktop"));
         const qsizetype firefoxIdx = ids.indexOf(QStringLiteral("app:firefox.desktop"));
         QVERIFY(filesIdx >= 0);
         QVERIFY(firefoxIdx >= 0);
-        QVERIFY(filesIdx < firefoxIdx);
+        QVERIFY(firefoxIdx < filesIdx);
     }
 
     void emptyQueryShowsRecentsThenCommandsAndTerminalHint() {

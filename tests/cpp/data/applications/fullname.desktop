@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name = Gimp  
+X-GNOME-FullName=GNU Image Manipulation Program
+Icon=gimp
+Exec=/bin/true %U

@@ -263,8 +263,7 @@ DesktopEntry parseDesktopFile(const QString& filePath, const QString& desktopId,
         const qsizetype eq = line.indexOf(u'=');
         if (eq <= 0) continue;
         const QString key = line.left(eq).trimmed();
-        const QString val = line.mid(eq + 1);
-        raw[key] = val;
+        raw[key] = line.mid(eq + 1).trimmed();
     }
 
     if (!foundDesktopEntry) return result;
@@ -290,11 +289,16 @@ DesktopEntry parseDesktopFile(const QString& filePath, const QString& desktopId,
     const bool noDisplay = getRaw(QStringLiteral("NoDisplay")).trimmed() == QLatin1String("true");
     if (hidden || noDisplay) return result;
 
-    const QString name = unescapeDesktopString(getLocalized(QStringLiteral("Name")));
+    // Comme g_app_info_get_display_name : X-GNOME-FullName passe devant Name.
+    QString name = unescapeDesktopString(getLocalized(QStringLiteral("X-GNOME-FullName")));
+    if (name.isEmpty()) name = unescapeDesktopString(getLocalized(QStringLiteral("Name")));
     const QString exec = unescapeDesktopString(getRaw(QStringLiteral("Exec")));
     if (name.isEmpty() || exec.isEmpty()) return result;
 
     if (!tryExecFound(unescapeDesktopString(getRaw(QStringLiteral("TryExec"))).trimmed())) return result;
+    // Comme Gio : le programme de Exec doit exister (restes d'apps désinstallées).
+    const QStringList argv = launch_env::expandExec(exec);
+    if (argv.isEmpty() || !tryExecFound(argv.first())) return result;
 
     const QStringList onlyShowIn = parseDesktopList(getRaw(QStringLiteral("OnlyShowIn")));
     const QStringList notShowIn = parseDesktopList(getRaw(QStringLiteral("NotShowIn")));

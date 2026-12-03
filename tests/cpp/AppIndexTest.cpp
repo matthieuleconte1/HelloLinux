@@ -81,6 +81,8 @@ private slots:
         QVERIFY(findApp(index, QStringLiteral("hidden.desktop")) == nullptr);
         QVERIFY(findApp(index, QStringLiteral("gnome-only.desktop")) == nullptr);
         QVERIFY(findApp(index, QStringLiteral("missing-tryexec.desktop")) == nullptr);
+        // Comme Gio : un Exec dont le programme est introuvable n'est pas listé.
+        QVERIFY(findApp(index, QStringLiteral("missing-exec.desktop")) == nullptr);
         QVERIFY(findApp(index, QStringLiteral("io.github.matthieuleconte1.Hello.desktop")) == nullptr);
 
         // Présents : editor (Name[fr]), files, firefox, code.
@@ -95,6 +97,11 @@ private slots:
         QCOMPARE(firefox->icon, QStringLiteral("firefox"));
         QCOMPARE(firefox->flatpak, false);
         QVERIFY(firefox->keywords.contains(QStringLiteral("navigateur")));
+
+        // Nom affiché comme g_app_info_get_display_name : X-GNOME-FullName d'abord ; valeurs rognées.
+        const App* gimp = findApp(index, QStringLiteral("fullname.desktop"));
+        QVERIFY(gimp != nullptr);
+        QCOMPARE(gimp->name, QStringLiteral("GNU Image Manipulation Program"));
     }
 
     void onlyShowInMatchesGnome() {
