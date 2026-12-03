@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Name[fr]=Éditeur de texte
+GenericName=Editor
+GenericName[fr]=Éditeur
+Keywords=text;notes;
+Icon=accessories-text-editor
+Exec=/bin/true %F

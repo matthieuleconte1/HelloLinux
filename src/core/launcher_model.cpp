@@ -5,6 +5,7 @@
 #include <ranges>
 
 #include "core/registries.hpp"
+#include "search/fuzzy.hpp"
 
 namespace hello {
 
@@ -12,16 +13,6 @@ namespace {
 
 const QString ROOT = QStringLiteral("root");
 const QString ROOT_PLACEHOLDER = QStringLiteral("Rechercher une app ou une commande…");
-
-// Repli de fuzzy.py:fold (minuscules, sans accents). La tâche 1 fournit hello::fuzzy::fold.
-QString fold(const QString& s) {
-    const QString decomposed = s.toCaseFolded().normalized(QString::NormalizationForm_D);
-    QString out;
-    out.reserve(decomposed.size());
-    for (const QChar c : decomposed)
-        if (c.category() != QChar::Mark_NonSpacing) out += c;
-    return out;
-}
 
 void append(std::vector<Item>& out, std::vector<Item> more) {
     out.reserve(out.size() + more.size());
@@ -147,7 +138,7 @@ void LauncherModel::refresh() {
 
 std::vector<Item> LauncherModel::rootItems() const {
     const QString trimmed = m_query.trimmed();
-    const RootQuery query{m_query, trimmed, fold(trimmed)};
+    const RootQuery query{m_query, trimmed, fuzzy::fold(trimmed)};
     using Placement = RootSource::Placement;
     const auto& sources = m_registries.rootSources();
     const auto placed = [&sources](Placement placement) {

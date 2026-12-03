@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Studio Code
+GenericName=Code Editor
+Keywords=ide;programming;
+Icon=code
+TryExec=/bin/true
+Exec=/bin/true %F

@@ -41,6 +41,13 @@ add_library(hello_lib STATIC
   src/core/launcher_model.cpp
   src/core/application_context.cpp
   src/core/icon_provider.cpp
+  src/search/fuzzy.cpp
+  src/search/usage.cpp
+  src/search/launch_env.cpp
+  src/search/app_index.cpp
+  src/search/apps_source.cpp
+  src/search/commands_source.cpp
+  src/search/register_search.cpp
   src/register.cpp
 )
 target_include_directories(hello_lib PUBLIC src)

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Missing Binary App
+TryExec=/nonexistent/hello-missing-binary
+Exec=/nonexistent/hello-missing-binary

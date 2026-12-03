@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox
+Name[fr]=Firefox
+GenericName=Web Browser
+GenericName[fr]=Navigateur web
+Keywords=internet;web;browser;
+Keywords[fr]=internet;web;navigateur;
+Icon=firefox
+Exec=/bin/true %u

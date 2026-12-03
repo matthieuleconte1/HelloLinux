@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[fr]=Files
+GenericName=File Manager
+GenericName[fr]=Gestionnaire de fichiers
+Keywords=folder;directory;explorer;
+Icon=system-file-manager
+Exec=/bin/true %U
