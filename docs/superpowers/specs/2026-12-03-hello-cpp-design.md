@@ -89,12 +89,18 @@ Références : captures `~/Documents/Code/_ref/pond-media/*.png`, fork cloné da
   (« Aujourd'hui », « Hier »), sélection = pastille arrondie un peu plus claire, survol identique.
 - **Presse-papiers** : liste à gauche groupée par jour, aperçu à droite (image ou texte) avec nom et date dessous,
   filtre par type via une icône entonnoir.
-- **Pied de page** discret avec l'action principale et ses raccourcis.
+- **Une icône fine par ligne, choisie selon ce qu'elle est et ce que ↵ fera** (demandé par Matthieu) : texte
+  (lignes), lien (maillons), image (cadre), fichier, dossier, terminal, processus, port, couleur, emoji, IA,
+  commande, réglage… Monochromes, blanches, traits fins, ~20 px, alignées à gauche ; les apps gardent leur vraie
+  icône. On s'appuie sur les icônes Phosphor déjà dans le dépôt (`data/icons/`, licence MIT) et on complète dans
+  le même trait ; pas de copie des SVG de Pond.
+- **Pied de page** discret : titre de l'écran en gris à gauche, à droite une pilule arrondie contenant l'action
+  principale (avec son icône et son raccourci, ex. « Ouvrir ↵ ») puis « Actions » si l'élément en a d'autres.
 - Clic en dehors de la carte : Hello se ferme.
 - **Couleurs** (jetons de base, à la manière du thème « Default » de Pond) : fond `#181818`, surface `#262626`,
   filet `#303030`, texte `#FFFFFF`, texte atténué 60 %, invite 20 %, accent lavande `#CBA6F7`.
 - **Police** : la Pond Gramercy n'est pas redistribuable. Choix de Claude : **Newsreader** (OFL, embarquée)
-  pour le champ et les titres, la police système sans empattement pour les lignes.
+  pour le champ et les titres ; **Onest** (OFL, embarquée, celle qu'utilise Pond) pour les lignes et le pied.
 
 ## Décisions prises (choix de Claude, à corriger si besoin)
 
