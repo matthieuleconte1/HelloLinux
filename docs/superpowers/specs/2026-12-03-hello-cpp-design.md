@@ -89,6 +89,14 @@ Références : captures `~/Documents/Code/_ref/pond-media/*.png`, fork cloné da
   (« Aujourd'hui », « Hier »), sélection = pastille arrondie un peu plus claire, survol identique.
 - **Presse-papiers** : liste à gauche groupée par jour, aperçu à droite (image ou texte) avec nom et date dessous,
   filtre par type via une icône entonnoir.
+- **Icône d'action dans le champ** (capture de Matthieu : `~/Documents/Code/_ref/pond-media/inline-action-icon.png`) :
+  dès qu'on tape, juste après le texte saisi (même ligne, même taille de corps), l'icône de l'élément
+  sélectionné dans un petit carré arrondi cerné, suivie d'une étiquette en pastille grise de son type
+  (« commande », « app », « dossier », « lien », « IA »…). Elle suit la sélection (↑↓) et disparaît quand le champ
+  est vide ou qu'il n'y a aucun résultat.
+- **Lignes** : icône à gauche dans un carré arrondi, titre en blanc puis sous-titre en gris **sur la même ligne**
+  (« Exécuter un programme dans un terminal  Système »), type de l'élément aligné à droite en gris
+  (« Commande », « Application »…). Sélection = fond arrondi un peu plus clair.
 - **Une icône fine par ligne, choisie selon ce qu'elle est et ce que ↵ fera** (demandé par Matthieu) : texte
   (lignes), lien (maillons), image (cadre), fichier, dossier, terminal, processus, port, couleur, emoji, IA,
   commande, réglage… Monochromes, blanches, traits fins, ~20 px, alignées à gauche ; les apps gardent leur vraie
