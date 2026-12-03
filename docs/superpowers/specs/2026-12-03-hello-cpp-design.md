@@ -6,7 +6,7 @@ Date : 2026-12-03 · Statut : à valider
 
 Refaire Hello pour Linux de zéro en C++ / Qt 6, en prenant **Vicinae** (lanceur façon Raycast, C++23 + QML)
 comme modèle d'architecture. Hello reste un logiciel à part entière : son dépôt (`matthieuleconte1/HelloLinux`),
-ses releases GitHub, sa mise à jour intégrée, son identité (sept peaux, frécence, IA). Ce n'est **pas** une fork
+ses releases GitHub, sa mise à jour intégrée, son identité (frécence, IA ; les peaux reviendront après la 3.0). Ce n'est **pas** une fork
 de Vicinae et Hello ne dépend pas de Vicinae à l'exécution.
 
 Le chantier est mené par Claude en orchestrateur, qui confie les lots à des sous-agents Gemini (Antigravity,
@@ -17,8 +17,16 @@ Le chantier est mené par Claude en orchestrateur, qui confie les lots à des so
 - Parité fonctionnelle avec Hello Python 2.1.4 : tout ce que liste le README (recherche d'apps avec frécence et
   préfixes appris, grille d'apps, dossiers `cd`/`z`, shell `>`, `kill`/`port`/`ip`, presse-papiers, emoji,
   pipette, désinstallation, agent IA trois niveaux + conversations, commandes perso `{}`, panneau Plasma,
-  stats, focus, réglages, zone de notification, sept peaux avec leurs animations et la Nuit, icônes au trait
-  XDoG, rendu Markdown + LaTeX maison).
+  stats, focus, réglages, zone de notification, rendu Markdown + LaTeX maison).
+- **Une seule apparence pour la 3.0, inspirée de Pond** (le fork de Vicinae par Butterfly,
+  `bflycomputer/vicinae` + `bflycomputer/pond-interface`) : voir « Direction visuelle ».
+
+## Plus tard (hors 3.0, décidé avec Matthieu le 2026-12-03)
+
+- Les sept peaux (KDE, Atelier, Glyphe, Phosphore, Papier, Brutal, Verre), leurs animations propres, la Nuit
+  et les icônes au trait XDoG. L'architecture garde la place pour elles (jetons de thème, composants de
+  sélection/ligne/fond interchangeables), mais rien n'est construit. Les réglages qui leur sont propres
+  sont conservés tels quels dans `settings.json`.
 - Même comportement clavier (↑↓, ↵, Ctrl ↵, Alt ↵, ⇧ ↵, Échap, double Échap IA, Ctrl W, Ctrl ,).
 - Mêmes plateformes : Wayland, Plasma 6 (cible principale), GNOME, Hyprland, Sway.
 - Démarrage et ouverture du panneau plus rapides que la version Python.
@@ -36,8 +44,8 @@ Le chantier est mené par Claude en orchestrateur, qui confie les lots à des so
 - Les Hello Python déjà installés ne reçoivent pas la version C++ par la mise à jour automatique.
 - Du code de Vicinae recopié tel quel (Hello deviendrait GPL-3 sans l'avoir choisi). On s'inspire de
   l'architecture et des approches, on écrit le code.
-- Les peaux deviennent des variantes de couleur d'un même thème : chacune garde typo, sélection, icônes et
-  animations propres.
+- Une copie de Pond : on reprend l'esprit (sobriété, carte compacte, typo à empattements), pas ses fichiers,
+  ses fonds d'écran ni sa police.
 
 ## Contraintes
 
@@ -63,6 +71,31 @@ Le chantier est mené par Claude en orchestrateur, qui confie les lots à des so
    raccourci global, layer-shell).
 4. **Réécriture en recopiant des briques de Vicinae** — écartée : imposerait la GPL-3.
 
+## Direction visuelle (inspirée de Pond)
+
+Références : captures `~/Documents/Code/_ref/pond-media/*.png`, fork cloné dans
+`~/Documents/Code/_ref/pond-vicinae` (GPL-3 : lecture seule, aucune copie), fichiers à lire :
+`extra/themes/*.toml`, `src/server/src/ui/qml/launcher/{LauncherWindow,SearchBar,Footer,LauncherStatusBar}.qml`,
+`src/server/src/ui/qml/views/{RootSearchList,ClipboardHistoryView}.qml`.
+
+- **Carte compacte** flottante, coins très arrondis (~20 px), ombre douce, fond sombre translucide avec un léger
+  dégradé chaud (flou du bureau derrière si dispo). La hauteur suit le contenu : petite au repos, elle grandit
+  avec les résultats.
+- **Champ de recherche** en grande typo à empattements, texte d'invite pâle (« Tape pour chercher… »), loupe
+  discrète à droite, fin filet sous le champ.
+- **Requête vide** : les apps récentes en **grandes tuiles** (3 par ligne, icône en haut à gauche, nom en bas,
+  fond légèrement plus clair) au lieu d'une liste.
+- **Listes** : typo sans empattement pour les lignes, icônes fines monochromes, sections en petit texte gris
+  (« Aujourd'hui », « Hier »), sélection = pastille arrondie un peu plus claire, survol identique.
+- **Presse-papiers** : liste à gauche groupée par jour, aperçu à droite (image ou texte) avec nom et date dessous,
+  filtre par type via une icône entonnoir.
+- **Pied de page** discret avec l'action principale et ses raccourcis.
+- Clic en dehors de la carte : Hello se ferme.
+- **Couleurs** (jetons de base, à la manière du thème « Default » de Pond) : fond `#181818`, surface `#262626`,
+  filet `#303030`, texte `#FFFFFF`, texte atténué 60 %, invite 20 %, accent lavande `#CBA6F7`.
+- **Police** : la Pond Gramercy n'est pas redistribuable. Choix de Claude : **Newsreader** (OFL, embarquée)
+  pour le champ et les titres, la police système sans empattement pour les lignes.
+
 ## Décisions prises (choix de Claude, à corriger si besoin)
 
 - **Dépôt** : même dépôt, branche `cpp`. Le code C++ va dans `src/`, QML dans `src/qml/`, tests dans `tests/cpp/`.
@@ -74,11 +107,11 @@ Le chantier est mené par Claude en orchestrateur, qui confie les lots à des so
   D-Bus sur Plasma, portail XDG GlobalShortcuts ailleurs, `hello --toggle` en dernier recours (même logique que
   `hotkey.py`) ; presse-papiers par protocole data-control (`ext-data-control-v1`, repli `wlr`) ; collage via
   ydotool comme aujourd'hui ; tray via StatusNotifierItem.
-- **Peaux** : chaque peau = un jeu de jetons (couleurs, typo, rayons, densité) + composants QML de sélection et
-  d'animation propres. Les valeurs viennent de `hello/styles.py` et `hello/motion.py`.
+- **Thème** : un jeu de jetons (couleurs, typo, rayons, densité) lu par tous les composants QML, et des
+  composants de sélection/ligne/fond remplaçables, pour que les peaux s'ajoutent plus tard sans toucher aux
+  fonctions.
 - **Markdown + LaTeX** : réécriture du moteur maison (`markdown.py`, `latex.py`, `ui_markdown.py`) en C++,
   rendu QML ; pas de dépendance LaTeX.
-- **XDoG** : réimplémenté en C++ sur `QImage` (plus de numpy).
 - **Agent IA** : mêmes moteurs externes (Hermes, Claude Code, Codex) lancés en sous-processus, même parseur
   d'événements JSON (`agent.py`, `engines.py`).
 - **Distribution** (décidé avec Matthieu) : l'archive `Hello-linux-<version>.tar.gz` embarque le binaire **avec
@@ -89,7 +122,7 @@ Le chantier est mené par Claude en orchestrateur, qui confie les lots à des so
 - **Dépendance manquante à la mise à jour** (décidé avec Matthieu) : la 3.0 s'installe quand même ; au lancement,
   elle affiche clairement ce qui manque et comment l'installer.
 - **Sortie** (décidé avec Matthieu) : d'abord des préversions `3.0.0-beta.N` (reçues seulement par ceux qui ont
-  activé les préversions). Matthieu valide à l'œil les sept peaux, la Nuit et les icônes au trait, puis la
+  activé les préversions). Matthieu valide à l'œil le design et les fonctions, puis la
   `3.0.0` sort pour tous.
 - **Tests** : Qt Test ; on porte les tests Python (`tests/test_core.py`, `test_agent.py`, `test_markdown.py`,
   `test_icontrace.py`, `test_launchenv.py`) comme spécification de comportement.
@@ -123,13 +156,13 @@ Le chantier est mené par Claude en orchestrateur, qui confie les lots à des so
   1. Cœur : fenêtre layer-shell, champ de recherche, apps `.desktop` + Flatpak, recherche floue, frécence,
      préfixes appris, lancement (`launchenv`).
   2. Système : raccourci global, tray, autostart, CLI (`--toggle`, `--quit`, `--background`), updater, install.sh.
-  3. Peaux + animations + Nuit.
+  3. Design inspiré de Pond (thème unique, tuiles, carte compacte).
   4. Presse-papiers, emoji, pipette/couleurs.
   5. Fichiers/`cd`/`z`, shell `>` et terminal, `kill`/`port`/`ip`, commandes perso, panneau Plasma, stats, focus.
   6. Désinstallation.
   7. Markdown + LaTeX.
   8. Agent IA et conversations.
-  9. Grille d'apps et icônes au trait XDoG.
+  9. Grille d'apps.
   10. Réglages.
 
 ## Laissé au builder
