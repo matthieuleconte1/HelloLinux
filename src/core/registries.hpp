@@ -53,6 +53,10 @@ public:
     virtual std::vector<Item> items(const QString& query) = 0;
     // Composant QML propre (grille, sortie terminal, IA) ; vide = ResultList.
     virtual QUrl view() const { return {}; }
+    // Surcharges optionnelles pour les modes à vue dédiée (ex. sortie terminal).
+    virtual bool handleActivate(const QString&) { return false; }
+    virtual bool handleBack() { return false; }
+    virtual void onLeave() {}
 
 signals:
     void itemsChanged();

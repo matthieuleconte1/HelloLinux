@@ -29,6 +29,9 @@ public:
     int launches(const QString& id, int days) const;
     QList<int> daily(const QString& id, int days) const;
     QStringList shortcuts(const QString& id, int limit = 3) const;
+    int count(const QString& id) const;
+    double last(const QString& id) const;
+    QStringList ids() const;
     void forget(const QString& id);
     void reset();
     void flush();

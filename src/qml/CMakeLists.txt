@@ -11,4 +11,6 @@ qt_add_qml_module(hello_qml
     ResultList.qml
     ResultRow.qml
     Theme.qml
+    features/OutputView.qml
+    features/StatsView.qml
 )

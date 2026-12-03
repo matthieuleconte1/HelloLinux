@@ -56,6 +56,7 @@ void LauncherModel::setQuery(const QString& query) {
 }
 
 void LauncherModel::switchTo(Mode* mode, const QString& query) {
+    if (m_mode && m_mode != mode) m_mode->onLeave();
     disconnect(m_modeConnection);
     m_mode = mode;
     if (m_mode) m_modeConnection = connect(m_mode, &Mode::itemsChanged, this, &LauncherModel::refresh);
@@ -75,6 +76,7 @@ bool LauncherModel::back() {
         setQuery(QString());
         return true;
     }
+    if (m_mode && m_mode->handleBack()) return true;
     if (m_stack.empty()) return false;
     Frame previous = m_stack.back();
     m_stack.pop_back();
@@ -97,6 +99,7 @@ void LauncherModel::select(int index) {
 }
 
 void LauncherModel::activate(const QString& kind) {
+    if (m_mode && m_mode->handleActivate(kind)) return;
     const Item* item = selectedItem();
     if (!item) return;
     if (kind == QLatin1String("copy") && item->copyText) {

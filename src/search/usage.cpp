@@ -248,6 +248,24 @@ QStringList Usage::shortcuts(const QString& id, int limit) const {
     return out;
 }
 
+int Usage::count(const QString& id) const {
+    const auto it = m_entries.find(id);
+    return it == m_entries.end() ? 0 : it->second.count;
+}
+
+double Usage::last(const QString& id) const {
+    const auto it = m_entries.find(id);
+    return it == m_entries.end() ? 0.0 : it->second.last;
+}
+
+QStringList Usage::ids() const {
+    QStringList out;
+    out.reserve(static_cast<qsizetype>(m_entries.size()));
+    for (const auto& [id, _] : m_entries)
+        out.append(id);
+    return out;
+}
+
 void Usage::forget(const QString& id) {
     if (m_entries.erase(id) > 0) scheduleSave();
 }
