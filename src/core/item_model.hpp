@@ -23,6 +23,10 @@ public:
         CheckedRole,
         HasSecondaryRole,
         HasTertiaryRole,
+        KindIconRole,
+        KindLabelRole,
+        KindTitleRole,
+        GlyphRole,
     };
 
     using QAbstractListModel::QAbstractListModel;

@@ -28,6 +28,10 @@ if(NOT HELLO_LAYER_SHELL STREQUAL "OFF")
 endif()
 message(STATUS "Hello : layer-shell ${HELLO_HAVE_LAYER_SHELL}")
 
+# Flou du bureau derrière la carte (KWin) : facultatif.
+find_package(KF6WindowSystem QUIET)
+message(STATUS "Hello : flou KWin ${KF6WindowSystem_FOUND}")
+
 add_compile_options(-Wall -Wextra)
 
 # Bibliothèque : toute la logique, partagée par l'exécutable et les tests.
@@ -41,6 +45,7 @@ add_library(hello_lib STATIC
   src/core/launcher_model.cpp
   src/core/application_context.cpp
   src/core/icon_provider.cpp
+  src/core/kind_icons.cpp
   src/search/fuzzy.cpp
   src/search/usage.cpp
   src/search/launch_env.cpp
@@ -48,6 +53,7 @@ add_library(hello_lib STATIC
   src/search/apps_source.cpp
   src/search/commands_source.cpp
   src/search/register_search.cpp
+  src/style/style_service.cpp
   src/register.cpp
 )
 target_include_directories(hello_lib PUBLIC src)
@@ -60,9 +66,14 @@ if(HELLO_HAVE_LAYER_SHELL)
   target_link_libraries(hello_lib PUBLIC LayerShellQt::Interface)
   target_compile_definitions(hello_lib PUBLIC HELLO_HAVE_LAYER_SHELL)
 endif()
+if(KF6WindowSystem_FOUND)
+  target_link_libraries(hello_lib PUBLIC KF6::WindowSystem)
+  target_compile_definitions(hello_lib PUBLIC HELLO_HAVE_KWINDOWSYSTEM)
+endif()
 
 file(GLOB HELLO_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS data/icons/*.svg)
 qt_add_resources(hello_lib "hello_icons" PREFIX "/" FILES ${HELLO_ICONS})
+qt_add_resources(hello_lib "hello_fonts" PREFIX "/" FILES data/fonts/Newsreader.ttf data/fonts/Onest.ttf)
 
 qt_add_executable(hello src/main.cpp)
 target_link_libraries(hello PRIVATE hello_lib)

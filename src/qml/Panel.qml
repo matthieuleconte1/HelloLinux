@@ -1,30 +1,79 @@
 import QtQuick
+import Hello
 import Hello.Core
 
-Rectangle {
+// La carte : champ, résultats (ou vue du mode), pied de page et panneau « Actions ». La hauteur suit le contenu.
+Item {
     id: panel
 
     signal closeRequested()
 
-    readonly property int fieldHeight: 60
-    readonly property int maxListHeight: Theme.rowHeight * 9
+    property bool actionsOpen: false
 
-    implicitHeight: content.implicitHeight
-    color: Theme.background
-    radius: Theme.radius
-    border.color: Theme.separator
-    border.width: 1
+    readonly property real maxContentHeight: Theme.panelHeight - Theme.fieldHeight - Theme.footerHeight
+    readonly property real contentHeight: results.item ? Math.min(results.item.implicitHeight, maxContentHeight) : 0
+    readonly property real baseHeight: field.implicitHeight + contentHeight + message.height + footer.implicitHeight
+    readonly property real menuHeight: field.implicitHeight + menu.implicitHeight + Theme.spacing * 2
+        + footer.implicitHeight
+
+    implicitHeight: actionsOpen ? Math.max(baseHeight, menuHeight) : baseHeight
+
+    function openActions() {
+        if (Launcher.actions.length > 1)
+            actionsOpen = true
+    }
+
+    function handleMenuKey(event) {
+        switch (event.key) {
+        case Qt.Key_Up:
+            menu.move(-1)
+            break
+        case Qt.Key_Down:
+            menu.move(1)
+            break
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            menu.triggerCurrent()
+            break
+        case Qt.Key_Escape:
+            actionsOpen = false
+            break
+        default:
+            actionsOpen = false
+            return false
+        }
+        return true
+    }
 
     function handleKey(event) {
         const ctrl = event.modifiers & Qt.ControlModifier
         const alt = event.modifiers & Qt.AltModifier
         const shift = event.modifiers & Qt.ShiftModifier
+        if (event.key === Qt.Key_K && ctrl) {
+            if (actionsOpen)
+                actionsOpen = false
+            else
+                openActions()
+            event.accepted = true
+            return
+        }
+        if (actionsOpen && handleMenuKey(event)) {
+            event.accepted = true
+            return
+        }
+        const tiles = Launcher.tileCount > 0 && field.text === ""
         switch (event.key) {
         case Qt.Key_Up:
             Launcher.move(-1)
             break
         case Qt.Key_Down:
             Launcher.move(1)
+            break
+        case Qt.Key_Left:
+        case Qt.Key_Right:
+            if (!tiles)
+                return
+            Launcher.move(event.key === Qt.Key_Left ? -1 : 1)
             break
         case Qt.Key_Return:
         case Qt.Key_Enter:
@@ -59,77 +108,82 @@ Rectangle {
         event.accepted = true
     }
 
+    // Retient les clics sur la carte (un clic en dehors ferme Hello).
+    MouseArea {
+        anchors.fill: parent
+        onClicked: {
+            panel.actionsOpen = false
+            field.forceFocus()
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        source: Theme.styleComponent("Background")
+    }
+
     Column {
         id: content
         width: parent.width
 
-        Item {
+        SearchField {
+            id: field
             width: parent.width
-            height: panel.fieldHeight
-
-            TextInput {
-                id: field
-                anchors.fill: parent
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                verticalAlignment: TextInput.AlignVCenter
-                focus: true
-                color: Theme.text
-                selectionColor: Theme.accent
-                font.family: Theme.fontFamily
-                font.pixelSize: 22 * Theme.textScale
-                clip: true
-                Keys.onPressed: event => panel.handleKey(event)
-                onTextEdited: Launcher.query = text
-            }
-
-            Text {
-                anchors.fill: field
-                verticalAlignment: Text.AlignVCenter
-                visible: field.text === ""
-                text: Launcher.placeholder
-                color: Theme.placeholder
-                font: field.font
-                elide: Text.ElideRight
-            }
-        }
-
-        Rectangle {
-            width: parent.width
-            height: 1
-            color: Theme.separator
-            visible: results.height > 0 || message.visible
+            onKeyPressed: event => panel.handleKey(event)
         }
 
         Loader {
             id: results
             width: parent.width
-            height: item ? Math.min(item.implicitHeight, panel.maxListHeight) : 0
+            height: panel.contentHeight
             source: Launcher.view.toString() !== "" ? Launcher.view : Qt.resolvedUrl("ResultList.qml")
         }
 
         Text {
             id: message
             width: parent.width
-            height: visible ? 44 : 0
-            leftPadding: 22
-            rightPadding: 22
+            height: visible ? Theme.footerHeight : 0
+            leftPadding: Theme.padding
+            rightPadding: Theme.padding
             verticalAlignment: Text.AlignVCenter
             visible: text !== ""
-            text: Launcher.flash !== "" ? Launcher.flash
-                : (results.item?.count === 0 && field.text !== "") ? Launcher.emptyText : ""
+            text: results.item?.count === 0 && field.text !== "" ? Launcher.emptyText : ""
             color: Theme.textDim
             font.family: Theme.fontFamily
-            font.pixelSize: 14 * Theme.textScale
+            font.pixelSize: Theme.rowFontSize
             elide: Text.ElideRight
+        }
+    }
+
+    Footer {
+        id: footer
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        actionsOpen: panel.actionsOpen
+        onActionsRequested: panel.actionsOpen ? panel.actionsOpen = false : panel.openActions()
+    }
+
+    ActionsMenu {
+        id: menu
+        anchors.right: parent.right
+        anchors.bottom: footer.top
+        anchors.rightMargin: Theme.padding * 0.6
+        anchors.bottomMargin: Theme.spacing * 0.6
+        visible: panel.actionsOpen
+        onTriggered: kind => {
+            panel.actionsOpen = false
+            Launcher.activate(kind)
         }
     }
 
     Connections {
         target: Launcher
         function onQueryChanged() {
-            if (field.text !== Launcher.query)
-                field.text = Launcher.query
+            panel.actionsOpen = false
+        }
+        function onModeChanged() {
+            panel.actionsOpen = false
         }
     }
 }
