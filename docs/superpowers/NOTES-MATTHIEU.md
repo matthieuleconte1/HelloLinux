@@ -13,7 +13,7 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 | 3 · Design Pond | Claude | en cours |
 | 4 · Presse-papiers, emoji, couleurs | Gemini | en cours |
 | 5 · Fichiers, shell, processus | Gemini | en cours |
-| 6 · Désinstallation | Gemini | en cours |
+| 6 · Désinstallation | Gemini | ✅ fusionnée (un paquet système partait en silence avec -y : remis dans le terminal comme la 2.1) |
 | 7 · Markdown et LaTeX | Gemini | en cours |
 | 8 · Agent IA | Claude | à faire (après 7) |
 | 9 · Grille d'apps | Gemini | à faire (après 3) |
