@@ -1,0 +1,87 @@
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QTimer>
+#include <QUrl>
+#include <vector>
+
+#include "core/item_model.hpp"
+
+namespace hello {
+
+class Mode;
+class Registries;
+
+// Pile de modes, requête, sélection et items exposés à QML (équivalent de model.py:LauncherModel).
+class LauncherModel : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
+    Q_PROPERTY(QString mode READ mode NOTIFY modeChanged)
+    Q_PROPERTY(QString placeholder READ placeholder NOTIFY modeChanged)
+    Q_PROPERTY(QString emptyText READ emptyText NOTIFY modeChanged)
+    Q_PROPERTY(QUrl view READ view NOTIFY modeChanged)
+    Q_PROPERTY(ItemModel* items READ items CONSTANT)
+    Q_PROPERTY(int selected READ selected WRITE select NOTIFY selectedChanged)
+    Q_PROPERTY(QString flash READ flash NOTIFY flashChanged)
+
+public:
+    static constexpr int SCORED_LIMIT = 40;
+    static constexpr int FLASH_MS = 1600;
+
+    explicit LauncherModel(Registries& registries, QObject* parent = nullptr);
+
+    Q_INVOKABLE void enter(const QString& mode);
+    // false si déjà à la racine avec une requête vide : le panneau se ferme.
+    Q_INVOKABLE bool back();
+    Q_INVOKABLE void move(int delta);
+    // "primary" | "secondary" | "tertiary" | "copy" | "remove"
+    Q_INVOKABLE void activate(const QString& kind);
+    Q_INVOKABLE void complete();
+
+    void showFlash(const QString& text);
+    void refresh();
+
+    QString query() const { return m_query; }
+    void setQuery(const QString& query);
+    QString mode() const;
+    QString placeholder() const;
+    QString emptyText() const;
+    QUrl view() const;
+    ItemModel* items() { return &m_items; }
+    const ItemModel* items() const { return &m_items; }
+    int selected() const { return m_selected; }
+    void select(int index);
+    const Item* selectedItem() const { return m_items.at(m_selected); }
+    QString flash() const { return m_flash; }
+
+signals:
+    void requestHide(bool tint);
+    void requestShow();
+    void copyRequested(const QString& text);
+    void queryChanged();
+    void modeChanged();
+    void selectedChanged();
+    void flashChanged();
+
+private:
+    struct Frame {
+        Mode* mode;
+        QString query;
+    };
+
+    std::vector<Item> rootItems() const;
+    void switchTo(Mode* mode, const QString& query);
+
+    Registries& m_registries;
+    ItemModel m_items;
+    std::vector<Frame> m_stack;
+    Mode* m_mode = nullptr;
+    QMetaObject::Connection m_modeConnection;
+    QString m_query;
+    int m_selected = 0;
+    QString m_flash;
+    QTimer m_flashTimer;
+};
+
+} // namespace hello
