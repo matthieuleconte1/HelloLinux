@@ -32,6 +32,7 @@ signals:
 
 public:
     using RevealHandler = std::function<void(const QString&)>;
+    using TerminalHandler = std::function<void(const QStringList&)>;
     using QuitAppHandler = std::function<void(const App&)>;
     using ClockNow = std::function<DoubleConfirmation::Clock::time_point()>;
 
@@ -43,6 +44,7 @@ public:
 
     void setAsync(bool async) { m_async = async; }
     void setRevealHandler(RevealHandler handler) { m_revealHandler = std::move(handler); }
+    void setTerminalHandler(TerminalHandler handler) { m_terminalHandler = std::move(handler); }
     void setQuitAppHandler(QuitAppHandler handler) { m_quitAppHandler = std::move(handler); }
     void setClockNow(ClockNow now) { m_now = std::move(now); }
 
@@ -78,6 +80,7 @@ private:
     std::uint64_t m_requestId = 0;
 
     RevealHandler m_revealHandler;
+    TerminalHandler m_terminalHandler;
     QuitAppHandler m_quitAppHandler;
     ClockNow m_now;
 

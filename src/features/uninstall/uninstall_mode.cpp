@@ -4,7 +4,9 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QProcess>
+#include <QStandardPaths>
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include "core/application_context.hpp"
@@ -24,6 +26,41 @@ void defaultReveal(const QString& path) {
     if (!dir.isEmpty()) QProcess::startDetached(QStringLiteral("xdg-open"), {dir});
 }
 
+// Comme desktop.run_in_terminal (2.1) : la commande dans le shell de l'utilisateur, puis un shell reste
+// ouvert. Repli tant que src/system/desktop (tâche 2) n'est pas branché par setTerminalHandler.
+void defaultRunInTerminal(const QStringList& command) {
+    QString sh = QString::fromLocal8Bit(qgetenv("SHELL"));
+    if (sh.isEmpty()) sh = QStandardPaths::findExecutable(QStringLiteral("bash"));
+    QStringList quoted;
+    quoted.reserve(command.size());
+    for (const QString& part : command) {
+        QString q = part;
+        q.replace(u'\'', QStringLiteral("'\\''"));
+        quoted.append(u'\'' + q + u'\'');
+    }
+    const QStringList argv{sh, QStringLiteral("-lic"),
+                           quoted.join(u' ') + QStringLiteral("; exec ") + sh + QStringLiteral(" -l")};
+    struct Term {
+        const char* bin;
+        const char* flag;
+    };
+    static constexpr auto TERMS = std::to_array<Term>({{"xdg-terminal-exec", nullptr},
+                                                       {"konsole", "-e"},
+                                                       {"gnome-terminal", "--"},
+                                                       {"kitty", nullptr},
+                                                       {"alacritty", "-e"},
+                                                       {"foot", nullptr},
+                                                       {"xterm", "-e"}});
+    for (const Term& t : TERMS) {
+        const QString bin = QStandardPaths::findExecutable(QString::fromLatin1(t.bin));
+        if (bin.isEmpty()) continue;
+        QStringList args;
+        if (t.flag) args.append(QString::fromLatin1(t.flag));
+        args.append(argv);
+        if (QProcess::startDetached(bin, args)) return;
+    }
+}
+
 } // namespace
 
 UninstallController::UninstallController(AppIndex& apps, LauncherModel& launcher,
@@ -32,7 +69,7 @@ UninstallController::UninstallController(AppIndex& apps, LauncherModel& launcher
                                          QObject* parent)
     : QObject(parent), m_apps(apps), m_launcher(launcher), m_runner(std::move(runner)),
       m_trasher(std::move(trasher)), m_env(std::move(env)), m_revealHandler(defaultReveal),
-      m_quitAppHandler([this](const App& app) {
+      m_terminalHandler(defaultRunInTerminal), m_quitAppHandler([this](const App& app) {
           const QList<int> pids = m_apps.running().value(app.desktopId);
           if (!pids.isEmpty()) m_apps.quit(pids);
       }),
@@ -232,6 +269,12 @@ void UninstallController::finishUninstall(const QString& appName, const Executio
     m_confirm.reset();
     ++m_requestId;
     m_launcher.resetToRoot();
+
+    if (!result.terminalCommand.isEmpty()) {
+        // Paquet du système : Hello s'efface, le terminal demande le mot de passe et montre ce qui part.
+        emit m_launcher.requestHide(false);
+        if (m_terminalHandler) m_terminalHandler(result.terminalCommand);
+    }
 
     if (!result.ok()) {
         m_launcher.showFlash(

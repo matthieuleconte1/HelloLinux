@@ -120,19 +120,17 @@ std::optional<PackageOwner> detectPackageOwner(const QString& path, CommandRunne
 }
 
 QStringList buildPackageRemoveCommand(PackageManager manager, const QString& package) {
+    // Mêmes commandes que hello/uninstall.py : sans -y, pour que le gestionnaire montre et fasse confirmer
+    // la liste de ce qui part (dépendances comprises).
     switch (manager) {
     case PackageManager::Pacman:
-        return {QStringLiteral("pkexec"), QStringLiteral("pacman"), QStringLiteral("-Rns"),
-                QStringLiteral("--noconfirm"), package};
+        return {QStringLiteral("sudo"), QStringLiteral("pacman"), QStringLiteral("-Rns"), package};
     case PackageManager::Apt:
-        return {QStringLiteral("pkexec"), QStringLiteral("apt"), QStringLiteral("remove"),
-                QStringLiteral("-y"), package};
+        return {QStringLiteral("sudo"), QStringLiteral("apt"), QStringLiteral("remove"), package};
     case PackageManager::Dnf:
-        return {QStringLiteral("pkexec"), QStringLiteral("dnf"), QStringLiteral("remove"),
-                QStringLiteral("-y"), package};
+        return {QStringLiteral("sudo"), QStringLiteral("dnf"), QStringLiteral("remove"), package};
     case PackageManager::Zypper:
-        return {QStringLiteral("pkexec"), QStringLiteral("zypper"), QStringLiteral("remove"),
-                QStringLiteral("-y"), package};
+        return {QStringLiteral("sudo"), QStringLiteral("zypper"), QStringLiteral("remove"), package};
     case PackageManager::None:
         return {};
     }
@@ -263,8 +261,8 @@ Plan Planner::plan(const App& app, bool computeSizes) const {
             result.origin = Origin::Package;
             result.packageManager = owner->manager;
             result.packageName = owner->package;
-            result.removeCommand = buildPackageRemoveCommand(owner->manager, owner->package);
-            result.displayCommand = result.removeCommand.join(u' ');
+            result.terminalCommand = buildPackageRemoveCommand(owner->manager, owner->package);
+            result.displayCommand = result.terminalCommand.join(u' ');
         } else {
             result.origin = Origin::Unknown;
         }

@@ -57,7 +57,9 @@ struct Plan {
     Origin origin = Origin::Unknown;
     PackageManager packageManager = PackageManager::None;
     QString packageName;
-    QStringList removeCommand;
+    QStringList removeCommand; // lancée en arrière-plan (Flatpak seulement)
+    QStringList
+        terminalCommand; // paquet du système : lancée dans le terminal, qui montre ce qui part (comme la 2.1)
     QString displayCommand;
     std::vector<Leftover> files;
 

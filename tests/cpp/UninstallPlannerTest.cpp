@@ -212,8 +212,11 @@ private slots:
             QCOMPARE(plan.packageManager, PackageManager::Pacman);
             QCOMPARE(plan.packageName, QStringLiteral("firefox"));
             QCOMPARE(plan.sourceLabel(), QStringLiteral("Paquet · firefox"));
-            QCOMPARE(plan.removeCommand, (QStringList{"pkexec", "pacman", "-Rns", "--noconfirm", "firefox"}));
-            QCOMPARE(plan.displayCommand, QStringLiteral("pkexec pacman -Rns --noconfirm firefox"));
+            // Comme la 2.1 : un paquet se retire dans le terminal, qui montre ce qui part et demande le mot
+            // de passe.
+            QVERIFY(plan.removeCommand.isEmpty());
+            QCOMPARE(plan.terminalCommand, (QStringList{"sudo", "pacman", "-Rns", "firefox"}));
+            QCOMPARE(plan.displayCommand, QStringLiteral("sudo pacman -Rns firefox"));
 
             const auto found = pathKinds(plan);
             QCOMPARE(found.at(desktopPath), QStringLiteral("Application"));
@@ -236,7 +239,8 @@ private slots:
             QCOMPARE(plan.origin, Origin::Package);
             QCOMPARE(plan.packageManager, PackageManager::Apt);
             QCOMPARE(plan.packageName, QStringLiteral("firefox"));
-            QCOMPARE(plan.removeCommand, (QStringList{"pkexec", "apt", "remove", "-y", "firefox"}));
+            QVERIFY(plan.removeCommand.isEmpty());
+            QCOMPARE(plan.terminalCommand, (QStringList{"sudo", "apt", "remove", "firefox"}));
         }
 
         // 3. rpm + dnf
@@ -252,7 +256,8 @@ private slots:
             QCOMPARE(plan.origin, Origin::Package);
             QCOMPARE(plan.packageManager, PackageManager::Dnf);
             QCOMPARE(plan.packageName, QStringLiteral("firefox"));
-            QCOMPARE(plan.removeCommand, (QStringList{"pkexec", "dnf", "remove", "-y", "firefox"}));
+            QVERIFY(plan.removeCommand.isEmpty());
+            QCOMPARE(plan.terminalCommand, (QStringList{"sudo", "dnf", "remove", "firefox"}));
         }
 
         // 4. rpm sans dnf → zypper
@@ -267,7 +272,8 @@ private slots:
             QCOMPARE(plan.origin, Origin::Package);
             QCOMPARE(plan.packageManager, PackageManager::Zypper);
             QCOMPARE(plan.packageName, QStringLiteral("firefox"));
-            QCOMPARE(plan.removeCommand, (QStringList{"pkexec", "zypper", "remove", "-y", "firefox"}));
+            QVERIFY(plan.removeCommand.isEmpty());
+            QCOMPARE(plan.terminalCommand, (QStringList{"sudo", "zypper", "remove", "firefox"}));
         }
 
         // 5. Origine inconnue (aucun gestionnaire)
@@ -495,7 +501,8 @@ private slots:
             QCOMPARE(trasher.trashed, QStringList{flatpakCache});
         }
 
-        // Paquet système : pkexec, pas de corbeille sur le .desktop ; échec signalé si retour != 0.
+        // Paquet système : rien n'est lancé en arrière-plan ; la commande est rendue pour le terminal,
+        // le .desktop n'est pas mis à la corbeille.
         {
             const QString sysDesktop =
                 writeFile(home + QStringLiteral("/usr/share/applications/foo.desktop"));
@@ -505,25 +512,27 @@ private slots:
             plan.origin = Origin::Package;
             plan.packageManager = PackageManager::Pacman;
             plan.packageName = QStringLiteral("foo");
-            plan.removeCommand = {QStringLiteral("pkexec"), QStringLiteral("pacman"), QStringLiteral("-Rns"),
-                                  QStringLiteral("--noconfirm"), QStringLiteral("foo")};
+            plan.terminalCommand = {QStringLiteral("sudo"), QStringLiteral("pacman"), QStringLiteral("-Rns"),
+                                    QStringLiteral("foo")};
             plan.files = {
                 Leftover{sysDesktop, 512, QStringLiteral("Application"), false},
                 Leftover{cfg, 2048, QStringLiteral("Réglages"), false},
             };
 
             FakeCommandRunner runner;
-            runner.responses[QStringLiteral("pkexec")] = CommandResult{126, {}, QStringLiteral("annulé")};
             RecordingTrasher trasher;
             Executor executor(runner, trasher);
 
             const ExecutionResult res = executor.execute(plan, {sysDesktop, cfg});
-            QVERIFY(!res.ok());
-            QVERIFY(!res.commandSucceeded);
-            QCOMPARE(res.failureCount(), 1);
-            QCOMPARE(runner.recorded.size(), std::size_t{1});
-            QCOMPARE(runner.recorded[0].program, QStringLiteral("pkexec"));
+            QVERIFY(res.ok());
+            QVERIFY(runner.recorded.empty());
+            QCOMPARE(res.terminalCommand, plan.terminalCommand);
+            QCOMPARE(res.done, 1);
             QCOMPARE(trasher.trashed, QStringList{cfg});
+
+            // Application décochée : pas de commande terminal.
+            const ExecutionResult keepApp = executor.execute(plan, {cfg});
+            QVERIFY(keepApp.terminalCommand.isEmpty());
         }
 
         // App locale : tout passe à la corbeille (.desktop + binaire + restes), aucune commande lancée.
@@ -574,7 +583,7 @@ private slots:
         auto runner = std::make_shared<FakeCommandRunner>();
         runner->executables[QStringLiteral("pacman")] = QStringLiteral("/usr/bin/pacman");
         runner->responses[QStringLiteral("pacman")] = CommandResult{0, QStringLiteral("firefox\n"), {}};
-        runner->responses[QStringLiteral("pkexec")] = CommandResult{0, {}, {}};
+        QList<QStringList> terminalRuns;
         auto trasher = std::make_shared<RecordingTrasher>();
 
         auto& controller = ctx.addService(std::make_unique<UninstallController>(
@@ -584,6 +593,8 @@ private slots:
         controller.setQuitAppHandler([&quitApps](const App& a) { quitApps.append(a.desktopId); });
         QStringList revealed;
         controller.setRevealHandler([&revealed](const QString& p) { revealed.append(p); });
+        controller.setTerminalHandler([&terminalRuns](const QStringList& cmd) { terminalRuns.append(cmd); });
+        QSignalSpy hides(&ctx.launcher(), &LauncherModel::requestHide);
         auto now = DoubleConfirmation::Clock::time_point{};
         controller.setClockNow([&now] { return now; });
 
@@ -657,8 +668,10 @@ private slots:
         QCOMPARE(ctx.launcher().mode(), QStringLiteral("root"));
         QCOMPARE(quitApps, QStringList{QStringLiteral("firefox.desktop")});
         QCOMPARE(trasher->trashed, QStringList{firefoxCfg});
-        QCOMPARE(runner->recorded.size(), commandsBefore + 1);
-        QCOMPARE(runner->recorded.back().program, QStringLiteral("pkexec"));
+        QCOMPARE(runner->recorded.size(), commandsBefore);
+        QCOMPARE(terminalRuns.size(), 1);
+        QCOMPARE(terminalRuns[0].first(), QStringLiteral("sudo"));
+        QCOMPARE(hides.size(), 1);
         QVERIFY(ctx.launcher().flash().contains(QStringLiteral("Firefox désinstallée")));
         QVERIFY(ctx.launcher().flash().contains(QStringLiteral("à la corbeille")));
 

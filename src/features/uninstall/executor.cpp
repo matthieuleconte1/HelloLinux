@@ -43,7 +43,7 @@ Executor::Executor(CommandRunner& runner, FileTrasher& trasher) : m_runner(runne
 ExecutionResult Executor::execute(const Plan& plan, const std::set<QString>& selectedPaths) const {
     ExecutionResult result;
     const QString cleanAppPath = QDir::cleanPath(plan.app.path);
-    const bool managedByCommand = !plan.removeCommand.isEmpty();
+    const bool managedByCommand = !plan.removeCommand.isEmpty() || !plan.terminalCommand.isEmpty();
 
     bool removeApp = false;
     std::vector<const Leftover*> selected;
@@ -66,7 +66,9 @@ ExecutionResult Executor::execute(const Plan& plan, const std::set<QString>& sel
         }
     }
 
-    if (removeApp && managedByCommand) {
+    if (removeApp && !plan.terminalCommand.isEmpty()) result.terminalCommand = plan.terminalCommand;
+
+    if (removeApp && !plan.removeCommand.isEmpty()) {
         const QString program = plan.removeCommand.first();
         const QStringList args = plan.removeCommand.mid(1);
         const CommandResult out = m_runner.run(program, args, COMMAND_TIMEOUT_MS);

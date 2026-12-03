@@ -43,6 +43,7 @@ struct ExecutionResult {
     QStringList failedPaths;
     bool commandSucceeded = true;
     std::uint64_t totalBytes = 0;
+    QStringList terminalCommand; // à lancer dans le terminal une fois Hello masqué (paquet du système)
 
     int failureCount() const { return static_cast<int>(failedPaths.size()) + (commandSucceeded ? 0 : 1); }
     bool ok() const { return failureCount() == 0; }
