@@ -62,6 +62,27 @@ private slots:
         QVERIFY(!bytes.contains("\\u00c9"));
     }
 
+    void nonBmpCharactersAreKept() {
+        const QString text = QStringLiteral("a\U0001F600b \U0001F469\u200D\U0001F4BB");
+        const QString p = path("emoji.json");
+        QVERIFY(JsonStore::save(p, QJsonObject{{"t", text}}));
+        QCOMPARE(read(p), QByteArray("{\n \"t\": \"a\xf0\x9f\x98\x80"
+                                     "b \xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb\"\n}"));
+        QCOMPARE(JsonStore::load(p)->toObject().value("t").toString(), text);
+    }
+
+    // Un demi-caractère isolé (texte UTF-16 abîmé) s'écrit en \uXXXX : JSON valide, relisible par Python.
+    void loneSurrogateIsEscaped() {
+        QString text = QStringLiteral("x");
+        text += QChar(0xD83D);
+        text += u'y';
+        text += QChar(0xDE00);
+        const QString p = path("lone.json");
+        QVERIFY(JsonStore::save(p, QJsonObject{{"t", text}}));
+        QCOMPARE(read(p), QByteArray("{\n \"t\": \"x\\ud83dy\\ude00\"\n}"));
+        QVERIFY(JsonStore::load(p).has_value());
+    }
+
     void atomic() {
         const QString p = path("atomic.json");
         QVERIFY(JsonStore::save(p, QJsonObject{{"a", 1}}));

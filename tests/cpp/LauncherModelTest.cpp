@@ -329,7 +329,7 @@ private slots:
         QSignalSpy spy(&model, &LauncherModel::flashChanged);
         model.showFlash(QStringLiteral("Copié"));
         QCOMPARE(model.flash(), QStringLiteral("Copié"));
-        QTest::qWait(1200);
+        QTest::qWait(1800);
         QCOMPARE(model.flash(), QStringLiteral("Copié"));
         QTRY_COMPARE_WITH_TIMEOUT(model.flash(), QString(), 1000);
         QCOMPARE(spy.count(), 2);

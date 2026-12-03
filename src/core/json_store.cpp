@@ -16,41 +16,62 @@ namespace hello {
 
 namespace {
 
+void writeEscape(QByteArray& out, char16_t c) {
+    std::array<char, 7> buf{};
+    std::snprintf(buf.data(), buf.size(), "\\u%04x", static_cast<unsigned>(c));
+    out += buf.data();
+}
+
+// Échappements de json.dumps(ensure_ascii=False) ; le reste est copié en UTF-8 par plages entières pour
+// garder les paires de substitution (emoji). Un demi-caractère isolé s'écrit \uXXXX, comme le ferait Python.
 void writeString(QByteArray& out, const QString& s) {
+    const QStringView view(s);
     out += '"';
-    for (const QChar c : s) {
-        switch (c.unicode()) {
-        case '"':
-            out += "\\\"";
+    qsizetype runStart = 0;
+    const auto flush = [&](qsizetype end) {
+        if (end > runStart) out += view.sliced(runStart, end - runStart).toUtf8();
+    };
+    for (qsizetype i = 0; i < view.size(); ++i) {
+        const char16_t c = view[i].unicode();
+        if (QChar::isHighSurrogate(c) && i + 1 < view.size() &&
+            QChar::isLowSurrogate(view[i + 1].unicode())) {
+            ++i;
+            continue;
+        }
+        const char* escape = nullptr;
+        switch (c) {
+        case u'"':
+            escape = "\\\"";
             break;
-        case '\\':
-            out += "\\\\";
+        case u'\\':
+            escape = "\\\\";
             break;
-        case '\n':
-            out += "\\n";
+        case u'\n':
+            escape = "\\n";
             break;
-        case '\r':
-            out += "\\r";
+        case u'\r':
+            escape = "\\r";
             break;
-        case '\t':
-            out += "\\t";
+        case u'\t':
+            escape = "\\t";
             break;
-        case '\b':
-            out += "\\b";
+        case u'\b':
+            escape = "\\b";
             break;
-        case '\f':
-            out += "\\f";
+        case u'\f':
+            escape = "\\f";
             break;
         default:
-            if (c.unicode() < 0x20) {
-                std::array<char, 7> buf{};
-                std::snprintf(buf.data(), buf.size(), "\\u%04x", c.unicode());
-                out += buf.data();
-            } else {
-                out += QString(c).toUtf8();
-            }
+            if (c >= 0x20 && !QChar::isSurrogate(c)) continue;
         }
+        flush(i);
+        runStart = i + 1;
+        if (escape)
+            out += escape;
+        else
+            writeEscape(out, c);
     }
+    flush(view.size());
     out += '"';
 }
 

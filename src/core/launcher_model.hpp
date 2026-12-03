@@ -27,7 +27,7 @@ class LauncherModel : public QObject {
 
 public:
     static constexpr int SCORED_LIMIT = 40;
-    static constexpr int FLASH_MS = 1600;
+    static constexpr int FLASH_MS = 2200;
 
     explicit LauncherModel(Registries& registries, QObject* parent = nullptr);
 
