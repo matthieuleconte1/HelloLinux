@@ -170,7 +170,7 @@ install -m 644 packaging/licenses/*.txt "$LICENSES/"
     echo "  certaines parties GPL-2.0/GPL-3.0 avec Qt-GPL-exception-1.0. Sources : https://download.qt.io/official_releases/qt/"
     echo "- ICU (Unicode, Inc.) : Unicode-3.0 (ICU.txt, Unicode-3.0.txt). Sources : https://github.com/unicode-org/icu"
     if grep -q '^libLayerShellQt' "$OUT_DIR/.embedded"; then
-        echo "- LayerShellQt (KDE) : LGPL-3.0-or-later (LGPL-3.0-only.txt, GPL-3.0-only.txt)."
+        echo "- LayerShellQt (KDE) : LGPL-2.1-only OR LGPL-3.0-only (LGPL-2.1-or-later.txt pour le texte de la LGPL 2.1, LGPL-3.0-only.txt, GPL-3.0-only.txt)."
         echo "  Sources : https://invent.kde.org/plasma/layer-shell-qt"
     fi
     if grep -q '^libKF6WindowSystem' "$OUT_DIR/.embedded"; then

@@ -170,7 +170,7 @@ if [[ "$(readlink -f "$PWD")" != "$(readlink -f "$TARGET" 2>/dev/null || echo "$
         replaced=$(mktemp -u "$APP_ROOT/.replaced-XXXXXX")
         mv -T "$TARGET" "$replaced"
         mv -T "$staging" "$TARGET"
-        rm -rf "$replaced"
+        rm -rf "$replaced" || true
     else
         mv -T "$staging" "$TARGET"
     fi
