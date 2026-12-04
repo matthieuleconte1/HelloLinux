@@ -55,6 +55,10 @@ public:
     virtual QUrl view() const { return {}; }
     // Action Tab spécifique au mode ; false = complétion par défaut de l'item.
     virtual bool onComplete() { return false; }
+    // Surcharges optionnelles pour les modes à vue dédiée (ex. sortie terminal).
+    virtual bool handleActivate(const QString&) { return false; }
+    virtual bool handleBack() { return false; }
+    virtual void onLeave() {}
 
 signals:
     void itemsChanged();

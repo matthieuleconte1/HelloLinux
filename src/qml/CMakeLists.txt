@@ -22,4 +22,6 @@ qt_add_qml_module(hello_qml
     style/default/Selection.qml
     style/default/Background.qml
     text/MarkdownView.qml
+    features/OutputView.qml
+    features/StatsView.qml
 )
