@@ -9,6 +9,7 @@
 #include "search/apps_source.hpp"
 #include "search/commands_source.hpp"
 #include "search/usage.hpp"
+#include "system/register_system.hpp"
 
 namespace hello {
 
@@ -16,13 +17,15 @@ void registerSearch(ApplicationContext& ctx) {
     auto& usage = ctx.addService(
         std::make_unique<Usage>(Paths::dataDir() + QStringLiteral("/usage.json"), ctx.settings()));
     auto& apps = ctx.addService(std::make_unique<AppIndex>());
+    auto& desktop = desktopService(ctx);
 
     QObject::connect(&apps, &AppIndex::appsChanged, &ctx.launcher(), &LauncherModel::refresh);
 
     auto& registries = ctx.registries();
+    registries.addRootSource(std::make_unique<SuggestionsSource>(apps, registries, usage, ctx.settings(),
+                                                                 ctx.launcher(), desktop));
     registries.addRootSource(
-        std::make_unique<SuggestionsSource>(apps, registries, usage, ctx.settings(), ctx.launcher()));
-    registries.addRootSource(std::make_unique<AppsSource>(apps, usage, ctx.settings(), ctx.launcher()));
+        std::make_unique<AppsSource>(apps, usage, ctx.settings(), ctx.launcher(), desktop));
     registries.addRootSource(std::make_unique<CommandsSource>(registries, usage));
 
     registries.addCommand(Command{

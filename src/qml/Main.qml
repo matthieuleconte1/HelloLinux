@@ -3,44 +3,75 @@ import QtQuick.Window
 import Hello
 import Hello.Core
 
+// Ouverte, fermée et placée par WindowController (C++). Avec layer-shell, la fenêtre couvre l'écran et la
+// carte est placée dedans ; sinon la fenêtre a la taille de la carte et de son ombre.
 Window {
     id: window
 
+    readonly property bool layered: WindowController.layerShell
     readonly property real margin: Theme.shadowMargin
     property real offset: Theme.slide
-    property bool wasActive: false
 
-    width: Theme.panelWidth + 2 * margin
-    height: panel.implicitHeight + 2 * margin
-    x: Screen.virtualX + (Screen.width - width) / 2
-    y: Screen.virtualY + Screen.height / 5 - margin
-    visible: true
+    // Avec layer-shell, la taille vient du compositeur (ancrée aux quatre bords).
+    Binding on width {
+        when: !window.layered
+        value: Theme.panelWidth + 2 * window.margin
+    }
+    Binding on height {
+        when: !window.layered
+        value: panel.implicitHeight + 2 * window.margin
+    }
+    visible: false
     color: "transparent"
     flags: Qt.FramelessWindowHint
     title: "Hello"
 
-    onActiveChanged: {
-        if (active)
-            wasActive = true
-        else if (wasActive && visible)
-            Launcher.requestHide(false)
-    }
-
-    // Clic en dehors de la carte : Hello se ferme.
+    // Clic à côté de la carte : on referme.
     MouseArea {
         anchors.fill: parent
-        onClicked: Launcher.requestHide(false)
+        onPressed: mouse => {
+            const inside = mouse.x >= panel.x && mouse.x < panel.x + panel.width
+                && mouse.y >= panel.y && mouse.y < panel.y + panel.height
+            if (inside)
+                mouse.accepted = false
+            else
+                WindowController.hide(false, true)
+        }
     }
 
     Panel {
         id: panel
         objectName: "panel"
-        x: window.margin
-        y: window.margin + window.offset
+
+        readonly property real restY: !window.layered ? window.margin
+            : WindowController.position === "center"
+                ? Math.max(Theme.panelMinTop, Math.round((window.height - height) / 2))
+                : Math.max(Theme.panelMinTop, Math.round(window.height * Theme.panelUpperFraction))
+
         width: Theme.panelWidth
         height: implicitHeight
+        x: window.layered ? Math.round((window.width - width) / 2) : window.margin
+        y: restY + window.offset
         opacity: 0
-        onCloseRequested: Launcher.requestHide(false)
+        onCloseRequested: WindowController.hide(false)
+    }
+
+    Binding {
+        target: WindowController
+        property: "panelRect"
+        value: Qt.rect(panel.x, panel.restY, panel.width, panel.height)
+    }
+
+    Binding {
+        target: WindowController
+        property: "panelRadius"
+        value: Theme.radius
+    }
+
+    Binding {
+        target: WindowController
+        property: "hideDelay"
+        value: Theme.animationMs
     }
 
     ParallelAnimation {
@@ -61,54 +92,36 @@ Window {
         }
     }
 
-    SequentialAnimation {
+    // Jouée pendant que WindowController retarde le masquage (hideDelay).
+    ParallelAnimation {
         id: hideAnimation
-        ParallelAnimation {
-            NumberAnimation {
-                target: panel
-                property: "opacity"
-                to: 0
-                duration: Theme.animationMs
-                easing.type: Easing.InCubic
-            }
-            NumberAnimation {
-                target: window
-                property: "offset"
-                to: Theme.slide
-                duration: Theme.animationMs
-                easing.type: Easing.InCubic
-            }
+        NumberAnimation {
+            target: panel
+            property: "opacity"
+            to: 0
+            duration: Theme.animationMs
+            easing.type: Easing.InCubic
         }
-        ScriptAction {
-            script: {
-                window.wasActive = false
-                window.close()
-            }
+        NumberAnimation {
+            target: window
+            property: "offset"
+            to: Theme.slide
+            duration: Theme.animationMs
+            easing.type: Easing.InCubic
         }
     }
-
-    function appear() {
-        hideAnimation.stop()
-        panel.opacity = 0
-        window.offset = Theme.slide
-        showAnimation.start()
-    }
-
-    Component.onCompleted: appear()
 
     Connections {
-        target: Launcher
-        function onRequestHide(tint) {
-            if (!window.visible || hideAnimation.running)
-                return
+        target: WindowController
+        function onShown() {
+            hideAnimation.stop()
+            panel.opacity = 0
+            window.offset = Theme.slide
+            showAnimation.start()
+        }
+        function onHiding(tint) {
             showAnimation.stop()
             hideAnimation.start()
-        }
-        function onRequestShow() {
-            window.show()
-            window.raise()
-            window.requestActivate()
-            window.appear()
         }
     }
 }

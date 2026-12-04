@@ -2,19 +2,12 @@
 
 #include <QColor>
 #include <QFontDatabase>
-#include <QPainterPath>
-#include <QQuickWindow>
-#include <QRegion>
 #include <QtQml>
 #include <array>
 #include <memory>
 
 #include "core/application_context.hpp"
 #include "core/settings.hpp"
-
-#ifdef HELLO_HAVE_KWINDOWSYSTEM
-#include <KWindowEffects>
-#endif
 
 namespace hello {
 
@@ -134,6 +127,9 @@ void StyleService::rebuild() {
         {QStringLiteral("iconSize"), density.iconSize},
         {QStringLiteral("panelWidth"), panel.width},
         {QStringLiteral("panelHeight"), panel.height},
+        // Place de la carte dans l'écran (layer-shell) : tiers supérieur, jamais collée au bord.
+        {QStringLiteral("panelMinTop"), 24},
+        {QStringLiteral("panelUpperFraction"), 0.18},
         // Mouvement.
         {QStringLiteral("animations"), m_settings.value(QStringLiteral("animations")).toBool()},
         {QStringLiteral("animationMs"), 150},
@@ -141,32 +137,9 @@ void StyleService::rebuild() {
     };
 }
 
-void StyleService::blurBehind(QQuickWindow* window) {
-#ifdef HELLO_HAVE_KWINDOWSYSTEM
-    const auto update = [this, window] {
-        const qreal margin = m_tokens.value(QStringLiteral("shadowMargin")).toReal();
-        const qreal radius = m_tokens.value(QStringLiteral("radius")).toReal();
-        QPainterPath card;
-        card.addRoundedRect(QRectF(QPointF(0, 0), window->size()).adjusted(margin, margin, -margin, -margin),
-                            radius, radius);
-        KWindowEffects::enableBlurBehind(window, true, QRegion(card.toFillPolygon().toPolygon()));
-    };
-    connect(window, &QWindow::widthChanged, this, update);
-    connect(window, &QWindow::heightChanged, this, update);
-    connect(this, &StyleService::tokensChanged, window, update);
-    update();
-#else
-    Q_UNUSED(window);
-#endif
-}
-
 void registerStyle(ApplicationContext& ctx) {
     auto& style = ctx.addService(std::make_unique<StyleService>(ctx.settings()));
     qmlRegisterSingletonInstance("Hello.Core", 1, 0, "HelloStyle", &style);
-    QObject::connect(&ctx.engine(), &QQmlApplicationEngine::objectCreated, &style,
-                     [&style](QObject* object, const QUrl&) {
-                         if (auto* window = qobject_cast<QQuickWindow*>(object)) style.blurBehind(window);
-                     });
 }
 
 } // namespace hello

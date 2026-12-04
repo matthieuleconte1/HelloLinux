@@ -12,7 +12,7 @@ option(HELLO_BUILD_TESTS "Compiler les tests Qt Test" ON)
 set(HELLO_LAYER_SHELL "AUTO" CACHE STRING "Fenêtre layer-shell via LayerShellQt (AUTO, ON, OFF)")
 set_property(CACHE HELLO_LAYER_SHELL PROPERTY STRINGS AUTO ON OFF)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Gui Qml Quick Svg)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Gui Qml Quick Svg Network Widgets)
 qt_standard_project_setup(REQUIRES 6.5)
 
 set(HELLO_HAVE_LAYER_SHELL OFF)
@@ -28,9 +28,21 @@ if(NOT HELLO_LAYER_SHELL STREQUAL "OFF")
 endif()
 message(STATUS "Hello : layer-shell ${HELLO_HAVE_LAYER_SHELL}")
 
-# Flou du bureau derrière la carte (KWin) : facultatif.
-find_package(KF6WindowSystem QUIET)
-message(STATUS "Hello : flou KWin ${KF6WindowSystem_FOUND}")
+# Flou KWin et jeton d'activation XDG (xdg-activation-v1) via KWindowSystem, facultatif.
+set(HELLO_KWINDOWSYSTEM "AUTO" CACHE STRING "Flou KWin et jeton d'activation via KF6WindowSystem (AUTO, ON, OFF)")
+set_property(CACHE HELLO_KWINDOWSYSTEM PROPERTY STRINGS AUTO ON OFF)
+set(HELLO_HAVE_KWINDOWSYSTEM OFF)
+if(NOT HELLO_KWINDOWSYSTEM STREQUAL "OFF")
+  if(HELLO_KWINDOWSYSTEM STREQUAL "ON")
+    find_package(KF6WindowSystem REQUIRED)
+  else()
+    find_package(KF6WindowSystem QUIET)
+  endif()
+  if(KF6WindowSystem_FOUND)
+    set(HELLO_HAVE_KWINDOWSYSTEM ON)
+  endif()
+endif()
+message(STATUS "Hello : KWindowSystem ${HELLO_HAVE_KWINDOWSYSTEM}")
 
 add_compile_options(-Wall -Wextra)
 
@@ -80,6 +92,15 @@ add_library(hello_lib STATIC
   src/features/panel/plasma_panel.cpp
   src/features/stats/stats_host.cpp
   src/features/focus/focus_command.cpp
+  src/system/autostart.cpp
+  src/system/desktop.cpp
+  src/system/hotkey.cpp
+  src/system/notifications.cpp
+  src/system/register_system.cpp
+  src/system/single_instance.cpp
+  src/system/tray.cpp
+  src/system/updater.cpp
+  src/system/window_controller.cpp
   src/register.cpp
 )
 target_include_directories(hello_lib PUBLIC src)
@@ -87,12 +108,16 @@ target_compile_definitions(hello_lib PUBLIC
   HELLO_VERSION="${HELLO_VERSION}"
   APP_ID="io.github.matthieuleconte1.Hello"
 )
-target_link_libraries(hello_lib PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg)
+target_link_libraries(hello_lib PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg Qt6::Network
+  Qt6::Widgets)
 if(HELLO_HAVE_LAYER_SHELL)
-  target_link_libraries(hello_lib PUBLIC LayerShellQt::Interface)
+  # Détection de zwlr_layer_shell_v1 dans le registre Wayland (window_controller.cpp).
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+  target_link_libraries(hello_lib PUBLIC LayerShellQt::Interface PkgConfig::WAYLAND_CLIENT)
   target_compile_definitions(hello_lib PUBLIC HELLO_HAVE_LAYER_SHELL)
 endif()
-if(KF6WindowSystem_FOUND)
+if(HELLO_HAVE_KWINDOWSYSTEM)
   target_link_libraries(hello_lib PUBLIC KF6::WindowSystem)
   target_compile_definitions(hello_lib PUBLIC HELLO_HAVE_KWINDOWSYSTEM)
 endif()

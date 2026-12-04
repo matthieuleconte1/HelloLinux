@@ -10,18 +10,19 @@ namespace hello {
 
 struct App;
 class AppIndex;
+class Desktop;
 class LauncherModel;
 class Settings;
 class Usage;
 
 // Construit une ligne de résultat pour une application (miroir de model.py:_app_item / _launch).
 Item makeAppItem(const App& app, const QList<int>& pids, const QString& query, AppIndex& apps, Usage& usage,
-                 Settings& settings, LauncherModel& launcher);
+                 Settings& settings, LauncherModel& launcher, Desktop& desktop);
 
 // Source Scored des applications pour la recherche racine.
 class AppsSource : public RootSource {
 public:
-    AppsSource(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher);
+    AppsSource(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher, Desktop& desktop);
 
     Placement placement() const override { return Placement::Scored; }
     int priority() const override { return 0; }
@@ -32,6 +33,7 @@ private:
     Usage& m_usage;
     Settings& m_settings;
     LauncherModel& m_launcher;
+    Desktop& m_desktop;
 };
 
 } // namespace hello
