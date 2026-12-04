@@ -114,6 +114,10 @@ private slots:
 
         // Le sous-processus du même groupe doit avoir été tué (disparu ou zombie en attente de PID 1).
         QTRY_VERIFY_WITH_TIMEOUT(isDeadOrZombie(static_cast<pid_t>(childPid)), 2000);
+
+        // Une fois le run terminé, plus aucun groupe n'est visé : le destructeur ne doit rien tuer
+        // (le numéro du groupe a pu être recyclé par un autre processus).
+        QCOMPARE(run.processGroup(), pid_t{-1});
     }
 
     void outputModeCopyTerminalAndBackActions() {

@@ -35,6 +35,7 @@ public:
     std::optional<int> status() const { return m_status; }
     QString elapsed() const;
     pid_t pid() const { return m_pid; }
+    pid_t processGroup() const { return m_pgid; }
 
 signals:
     void updated();

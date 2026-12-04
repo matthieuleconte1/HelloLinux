@@ -30,9 +30,11 @@ int waitStatusToExitCode(int wstatus) {
     return wstatus;
 }
 
-void killProcessGroup(pid_t pid, int sig) {
-    if (pid <= 0 || pid == ::getpgrp()) return;
-    if (::kill(-pid, sig) == -1 && errno == ESRCH) ::kill(pid, sig);
+// Jamais de repli sur kill(pid) : si le groupe n'existe plus, il n'y a plus rien à tuer, et ce numéro
+// a pu être recyclé par un processus sans rapport.
+void killProcessGroup(pid_t pgid, int sig) {
+    if (pgid <= 0 || pgid == ::getpgrp()) return;
+    ::kill(-pgid, sig);
 }
 
 } // namespace
@@ -60,13 +62,12 @@ ShellRun::~ShellRun() {
     m_reapTimer.stop();
     m_forceKillTimer.stop();
     closeFd();
+    // Le chef n'est pas encore récolté : son groupe existe encore et ne peut pas avoir été recyclé.
     if (m_pid > 0) {
-        if (m_running && m_pgid > 0) killProcessGroup(m_pgid, SIGKILL);
+        if (m_pgid > 0) killProcessGroup(m_pgid, SIGKILL);
         int wstatus = 0;
         ::waitpid(m_pid, &wstatus, 0);
         m_pid = -1;
-    } else if (m_cancelled && m_pgid > 0) {
-        killProcessGroup(m_pgid, SIGKILL);
     }
     m_pgid = -1;
 }
@@ -218,7 +219,10 @@ void ShellRun::finishWithStatus(int wstatus) {
     m_renderTimer.stop();
     m_running = false;
     m_pid = -1;
+    // Juste après la récolte, les restes du groupe (enfants en arrière-plan) sont encore visés par ce PGID.
     if (m_cancelled && m_pgid > 0) killProcessGroup(m_pgid, SIGTERM);
+    m_pgid = -1;
+    m_cancelled = false;
     m_finishedAt = std::chrono::steady_clock::now();
     m_status = waitStatusToExitCode(wstatus);
     emit updated();
