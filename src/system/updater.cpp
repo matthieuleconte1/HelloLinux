@@ -1,6 +1,7 @@
 #include "system/updater.hpp"
 
 #include <QDir>
+#include <QDirIterator>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -13,6 +14,9 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <utility>
 
 #include "core/paths.hpp"
@@ -57,11 +61,37 @@ QByteArray userAgent(const QString& version) {
     return QByteArray(USER_AGENT_PREFIX) + version.toUtf8();
 }
 
+enum class Node { Missing, Directory, Regular, Other };
+
+// Nature du chemin lui-même, sans jamais suivre un lien symbolique (lstat).
+Node nodeAt(const QString& path) {
+    struct stat st{};
+    if (::lstat(QFile::encodeName(path).constData(), &st) != 0) return Node::Missing;
+    if (S_ISDIR(st.st_mode)) return Node::Directory;
+    if (S_ISREG(st.st_mode)) return Node::Regular;
+    return Node::Other;
+}
+
+// Premier élément ni dossier ni fichier régulier (lien symbolique, tube, périphérique…) sous `dir`, sans
+// suivre les liens : l'équivalent du filter="data" de tarfile dans la 2.1, en plus strict (aucun lien).
+std::optional<QString> refusedEntry(const QString& dir) {
+    QDirIterator it(dir, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString path = it.next();
+        const Node node = nodeAt(path);
+        if (node != Node::Directory && node != Node::Regular) return QDir(dir).relativeFilePath(path);
+    }
+    return std::nullopt;
+}
+
+// chmod 0755 du fichier régulier lui-même : O_NOFOLLOW, jamais la cible d'un lien.
 void makeExecutable(const QString& path) {
-    if (!QFileInfo::exists(path)) return;
-    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner |
-                                    QFileDevice::ReadGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther |
-                                    QFileDevice::ExeOther);
+    const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return;
+    struct stat st{};
+    if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) ::fchmod(fd, 0755);
+    ::close(fd);
 }
 
 // État d'un téléchargement : dossier de travail (dans app/, pour un simple renommage à la fin) et archive.
@@ -122,11 +152,17 @@ std::optional<Release> Updater::newest(const QJsonDocument& releases, bool prere
 
 std::expected<QString, QString> Updater::stage(const QString& extracted, const QString& version,
                                                const QString& appDir) {
+    if (nodeAt(extracted) != Node::Directory) return std::unexpected(NOT_HELLO);
+    if (const auto refused = refusedEntry(extracted))
+        return std::unexpected(QStringLiteral("L'archive contient un élément refusé : %1.").arg(*refused));
     const QStringList entries =
         QDir(extracted).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
     QString root = extracted;
-    if (entries.size() == 1 && QFileInfo(extracted + u'/' + entries.first()).isDir())
+    if (entries.size() == 1 && nodeAt(extracted + u'/' + entries.first()) == Node::Directory)
         root = extracted + u'/' + entries.first();
+    if (nodeAt(root) != Node::Directory) return std::unexpected(NOT_HELLO);
+    for (const auto* required : {"/install.sh", "/bin/hello", "/hello/__init__.py"})
+        if (nodeAt(root + QLatin1String(required)) != Node::Regular) return std::unexpected(NOT_HELLO);
 
     QFile init(root + QStringLiteral("/hello/__init__.py"));
     std::optional<QString> found;
@@ -136,9 +172,7 @@ std::expected<QString, QString> Updater::stage(const QString& extracted, const Q
         if (match.hasMatch()) found = match.captured(1);
     }
     const QFileInfo binary(root + QStringLiteral("/bin/hello"));
-    if (!found || !QFileInfo(root + QStringLiteral("/install.sh")).isFile() || !binary.isFile() ||
-        !binary.isExecutable())
-        return std::unexpected(NOT_HELLO);
+    if (!found || !binary.isExecutable()) return std::unexpected(NOT_HELLO);
     if (*found != version)
         return std::unexpected(
             QStringLiteral("L'archive contient la version %1, pas la %2.").arg(*found, version));
@@ -302,7 +336,8 @@ void Updater::downloaded(QNetworkReply*, std::shared_ptr<QTemporaryDir> work, Re
     auto* tar = new QProcess(this);
     tar->setProgram(QStringLiteral("tar"));
     tar->setArguments({QStringLiteral("-xzf"), work->filePath(assetName(release.version)),
-                       QStringLiteral("-C"), staged, QStringLiteral("--no-same-owner")});
+                       QStringLiteral("-C"), staged, QStringLiteral("--no-same-owner"),
+                       QStringLiteral("--no-same-permissions")});
     connect(tar, &QProcess::finished, this,
             [this, tar, work, release](int code, QProcess::ExitStatus status) {
                 tar->deleteLater();

@@ -10,8 +10,10 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <sys/stat.h>
 
 #include "core/settings.hpp"
 #include "system/updater.hpp"
@@ -94,6 +96,8 @@ struct ArchiveSpec {
     bool binHello = true;
     bool binExecutable = true;
     bool installSh = true;
+    // Ajouts dans la racine avant l'archivage (liens symboliques…).
+    std::function<void(const QString& root)> extra = {};
 };
 
 // Hello-linux-<v>.tar.gz : un dossier racine Hello-linux-<v>/ comme ./install.sh dist.
@@ -111,6 +115,7 @@ QByteArray makeArchive(const QString& version, const ArchiveSpec& spec) {
     }
     if (spec.installSh) writeFile(root + "/install.sh", "#!/bin/sh\n");
     writeFile(root + "/README.md", "Hello\n");
+    if (spec.extra) spec.extra(root);
     const QString archive = dir.path() + "/a.tar.gz";
     QProcess tar;
     tar.start("tar", {"-czf", archive, "-C", dir.path(), "Hello-linux-" + version});
@@ -119,6 +124,19 @@ QByteArray makeArchive(const QString& version, const ArchiveSpec& spec) {
     if (!f.open(QIODevice::ReadOnly)) return {};
     return f.readAll();
 }
+
+// Un dossier Hello valide tel que tar le laisse, pour appeler Updater::stage directement.
+void makeTree(const QString& root, const QString& version) {
+    writeFile(root + "/hello/__init__.py", "__version__ = \"" + version.toUtf8() + "\"\n");
+    writeFile(root + "/bin/hello", "#!/bin/sh\n");
+    QFile::setPermissions(root + "/bin/hello",
+                          QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    writeFile(root + "/install.sh", "#!/bin/sh\n");
+}
+
+constexpr auto PRIVATE = QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+// Ce qu'un chmod 0755 ajouterait à un fichier 0600.
+constexpr auto OPENED = QFileDevice::ExeOwner | QFileDevice::ReadOther | QFileDevice::ExeOther;
 
 } // namespace
 
@@ -305,6 +323,79 @@ private slots:
         busy = false;
         m_updater->retryNow();
         QTRY_VERIFY_WITH_TIMEOUT(m_installed.has_value(), 10000);
+    }
+
+    // Un lien symbolique dans l'archive (absolu ou en ../) : refusée, et sa cible n'est ni rendue exécutable
+    // ni déplacée (équivalent du filter="data" de la 2.1).
+    void rejectsEscapingSymlink_data() {
+        QTest::addColumn<QString>("link");
+        QTest::addColumn<bool>("absolute");
+        QTest::newRow("install.sh absolu") << QStringLiteral("install.sh") << true;
+        QTest::newRow("bin/hello absolu") << QStringLiteral("bin/hello") << true;
+        QTest::newRow("docs en ../") << QStringLiteral("docs") << false;
+    }
+
+    void rejectsEscapingSymlink() {
+        QFETCH(QString, link);
+        QFETCH(bool, absolute);
+        const QString v = "3.0.0-beta.2";
+        const QString victim = m_dir.path() + "/victim";
+        writeFile(victim, "secret\n");
+        QVERIFY(QFile::setPermissions(victim, PRIVATE));
+        m_github->set("/asset", {200, makeArchive(v, {.initVersion = v, .extra = [&](const QString& root) {
+                                                          QFile::remove(root + u'/' + link);
+                                                          const QString target =
+                                                              absolute ? victim
+                                                                       : QStringLiteral("../../../victim");
+                                                          QVERIFY(QFile::link(target, root + u'/' + link));
+                                                      }})});
+        publish({release(v, m_github->url("/asset"))});
+        m_updater->check();
+        QTRY_COMPARE_WITH_TIMEOUT(m_updater->state(), Updater::State::Failed, 10000);
+        QVERIFY(!m_installed);
+        QVERIFY(!QFile::exists(dataDir() + "/app/" + v));
+        QCOMPARE(QFile::permissions(victim) & OPENED, QFileDevice::Permissions{});
+    }
+
+    // L'unique entrée de l'archive est un lien vers un dossier extérieur : jamais déplacé dans app/<v>.
+    void rejectsSymlinkedRoot() {
+        const QString v = "3.0.0-beta.2";
+        const QString outside = m_dir.path() + "/outside";
+        QDir(outside).removeRecursively();
+        makeTree(outside, v);
+        const QString staged = m_dir.path() + "/staged";
+        QDir(staged).removeRecursively();
+        QDir().mkpath(staged);
+        QVERIFY(QFile::link(outside, staged + "/Hello-linux-" + v));
+        const auto folder = Updater::stage(staged, v, dataDir() + "/app");
+        QVERIFY(!folder);
+        QVERIFY(QFileInfo(outside + "/install.sh").isFile());
+        QVERIFY(!QFileInfo(outside + "/install.sh").isExecutable());
+        QVERIFY(!QFileInfo::exists(dataDir() + "/app/" + v));
+    }
+
+    // Ni fichier régulier ni dossier (tube nommé…) : refusée.
+    void rejectsSpecialFile() {
+        const QString v = "3.0.0-beta.2";
+        const QString staged = m_dir.path() + "/staged";
+        QDir(staged).removeRecursively();
+        const QString root = staged + "/Hello-linux-" + v;
+        makeTree(root, v);
+        QCOMPARE(::mkfifo(QFile::encodeName(root + "/hello/pipe").constData(), 0600), 0);
+        const auto folder = Updater::stage(staged, v, dataDir() + "/app");
+        QVERIFY(!folder);
+        QVERIFY(!QFileInfo::exists(dataDir() + "/app/" + v));
+    }
+
+    // Le même arbre sans élément refusé passe : les contrôles ci-dessus ne rejettent pas tout.
+    void stagesPlainTree() {
+        const QString v = "3.0.0-beta.2";
+        const QString staged = m_dir.path() + "/staged";
+        QDir(staged).removeRecursively();
+        makeTree(staged + "/Hello-linux-" + v, v);
+        const auto folder = Updater::stage(staged, v, dataDir() + "/app");
+        QVERIFY2(folder, qPrintable(folder ? QString() : folder.error()));
+        QVERIFY(QFileInfo(*folder + "/install.sh").isExecutable());
     }
 
     void arrivedReadsMarkerOnce() {
