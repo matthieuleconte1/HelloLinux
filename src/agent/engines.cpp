@@ -325,9 +325,9 @@ QStringList EngineCatalog::hermesModelArgs(const QString& provider, const QStrin
 
 // MARK: - Niveaux
 
-LevelConfig::LevelConfig(const QString& engine, QString provider, QString model, QString reasoning)
-    : engine(ENGINES.contains(engine) ? engine : QStringLiteral("hermes")), provider(std::move(provider)),
-      model(std::move(model)), reasoning(std::move(reasoning)) {}
+LevelConfig::LevelConfig(const QString& engineId, QString providerId, QString modelId, QString effort)
+    : engine(ENGINES.contains(engineId) ? engineId : QStringLiteral("hermes")),
+      provider(std::move(providerId)), model(std::move(modelId)), reasoning(std::move(effort)) {}
 
 LevelConfig LevelConfig::of(int level, const Settings& settings) {
     const LevelKeys keys = levelKeys(level);
