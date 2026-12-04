@@ -37,6 +37,15 @@ bool isDeadOrZombie(pid_t pid) {
     return data.contains("State:\tZ") || data.contains("State:\tX");
 }
 
+// Diagnostic d'échec : état, groupe et session du processus, et le shell réel derrière /bin/sh.
+QByteArray procInfo(pid_t pid) {
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+    QByteArray info = stat.open(QIODevice::ReadOnly) ? stat.readAll().trimmed() : QByteArray("absent");
+    info += " | /bin/sh -> " + QFile::symLinkTarget(QStringLiteral("/bin/sh")).toUtf8();
+    info += " | test pgrp " + QByteArray::number(::getpgrp());
+    return info;
+}
+
 class StubDesktop : public DesktopActions {
 public:
     QString userShell() const override { return QStringLiteral("/bin/sh"); }
@@ -113,7 +122,8 @@ private slots:
         QVERIFY(!run.running());
 
         // Le sous-processus du même groupe doit avoir été tué (disparu ou zombie en attente de PID 1).
-        QTRY_VERIFY_WITH_TIMEOUT(isDeadOrZombie(static_cast<pid_t>(childPid)), 2000);
+        QTRY_VERIFY2_WITH_TIMEOUT(isDeadOrZombie(static_cast<pid_t>(childPid)),
+                                  procInfo(static_cast<pid_t>(childPid)).constData(), 2000);
 
         // Une fois le run terminé, plus aucun groupe n'est visé : le destructeur ne doit rien tuer
         // (le numéro du groupe a pu être recyclé par un autre processus).

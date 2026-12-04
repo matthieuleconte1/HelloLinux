@@ -44,7 +44,7 @@ jobs:
       - name: Paquets de compilation
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build patchelf file python3-pip \
+          sudo apt-get install -y --no-install-recommends ninja-build patchelf file python3-pip python3-gi \
             pkg-config libwayland-bin libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libfontconfig1-dev libfreetype6-dev libdbus-1-dev libglib2.0-dev libssl-dev \
             libx11-xcb-dev libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \

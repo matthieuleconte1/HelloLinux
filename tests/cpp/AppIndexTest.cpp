@@ -192,7 +192,7 @@ private slots:
                   QStringLiteral("from hello.apps import AppIndex; "
                                  "print('\\n'.join(a.desktop_id for a in AppIndex._scan()))")});
         QVERIFY(py.waitForFinished(10000));
-        QCOMPARE(py.exitCode(), 0);
+        QVERIFY2(py.exitCode() == 0, py.readAllStandardError().constData());
 
         const QString stdoutText = QString::fromUtf8(py.readAllStandardOutput()).trimmed();
         const QStringList pyIds = stdoutText.isEmpty() ? QStringList{} : stdoutText.split(u'\n');
