@@ -22,7 +22,7 @@ constexpr int SELFTEST_DELAY_MS = 300;
 constexpr int SCREENSHOT_DELAY_MS = 900;
 constexpr auto SCREENSHOT_QUERY = "rec";
 
-// Met l'interface dans l'état demandé par --screenshot (root-empty, root-results, actions, clipboard).
+// Met l'interface dans l'état demandé par --screenshot (root-empty, root-results, actions, clipboard, apps).
 bool prepareScreenshot(hello::ApplicationContext& ctx, const QString& state) {
     hello::LauncherModel& launcher = ctx.launcher();
     if (state == QLatin1String("root-empty")) return true;
@@ -41,6 +41,12 @@ bool prepareScreenshot(hello::ApplicationContext& ctx, const QString& state) {
         launcher.enter(QStringLiteral("clipboard"));
         if (launcher.mode() != QLatin1String("clipboard"))
             std::fprintf(stderr, "screenshot : mode presse-papiers absent, capture de la racine\n");
+        return true;
+    }
+    if (state == QLatin1String("apps")) {
+        launcher.enter(QStringLiteral("apps"));
+        if (launcher.mode() != QLatin1String("apps"))
+            std::fprintf(stderr, "screenshot : mode applications absent, capture de la racine\n");
         return true;
     }
     return false;
@@ -83,7 +89,7 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption screenshot(
         QStringLiteral("screenshot"),
         QStringLiteral(
-            "Avec --selftest : enregistre <état>.png (root-empty, root-results, actions, clipboard)."),
+            "Avec --selftest : enregistre <état>.png (root-empty, root-results, actions, clipboard, apps)."),
         QStringLiteral("état"));
     parser.addOption(screenshot);
     const QCommandLineOption screenshotDir(

@@ -53,6 +53,7 @@ add_library(hello_lib STATIC
   src/search/apps_source.cpp
   src/search/commands_source.cpp
   src/search/register_search.cpp
+  src/features/grid/apps_mode.cpp
   src/features/uninstall/planner.cpp
   src/features/uninstall/executor.cpp
   src/features/uninstall/uninstall_mode.cpp

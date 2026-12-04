@@ -61,6 +61,10 @@ Item {
             event.accepted = true
             return
         }
+        if (results.item && typeof results.item.handleKey === "function" && results.item.handleKey(event)) {
+            event.accepted = true
+            return
+        }
         const tiles = Launcher.tileCount > 0 && field.text === ""
         switch (event.key) {
         case Qt.Key_Up:
