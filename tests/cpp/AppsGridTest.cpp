@@ -397,6 +397,59 @@ private slots:
         QCOMPARE(mode->handleWheelAt(0.0, -120.0, false, 3000), false);
         QCOMPARE(mode->currentPage(), 0);
     }
+    void continuousTouchpadGestureTurnsExactlyOnePage() {
+        QTemporaryDir tmp;
+        const QDir dataDir(tmp.filePath(QStringLiteral("xdg")));
+        const QDir appsDir(dataDir.filePath(QStringLiteral("applications")));
+        QVERIFY(appsDir.mkpath(QStringLiteral(".")));
+        for (int i = 1; i <= 40; ++i) {
+            const QString num = QStringLiteral("%1").arg(i, 2, 10, QLatin1Char('0'));
+            writeDesktopApp(appsDir, QStringLiteral("app-%1.desktop").arg(num),
+                            QStringLiteral("App %1").arg(num));
+        }
+
+        ScopedEnv xdgCfg("XDG_CONFIG_HOME", tmp.filePath(QStringLiteral("cfg")).toUtf8());
+        ScopedEnv xdgData("XDG_DATA_HOME", tmp.filePath(QStringLiteral("data")).toUtf8());
+        ScopedEnv xdgDirs("XDG_DATA_DIRS", dataDir.absolutePath().toUtf8());
+        ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
+
+        ApplicationContext ctx;
+        registerSearch(ctx);
+        registerAppsGrid(ctx);
+
+        auto* mode = qobject_cast<AppsMode*>(ctx.registries().mode(QStringLiteral("apps")));
+        QVERIFY(mode != nullptr);
+        ctx.launcher().enter(QStringLiteral("apps"));
+        QCOMPARE(mode->pageCount(), 3);
+
+        // Un seul balayage de 640 ms, un événement pixel toutes les 16 ms : une seule page.
+        for (qint64 t = 1000; t <= 1640; t += 16)
+            mode->handleWheelAt(-20.0, 0.0, true, t);
+        QCOMPARE(mode->currentPage(), 1);
+
+        // Second geste après un silence : une page de plus.
+        for (qint64 t = 2000; t <= 2640; t += 16)
+            mode->handleWheelAt(-20.0, 0.0, true, t);
+        QCOMPARE(mode->currentPage(), 2);
+
+        // Inversion de sens sans silence : nouveau geste, une seule page en arrière.
+        for (qint64 t = 2656; t <= 3296; t += 16)
+            mode->handleWheelAt(20.0, 0.0, true, t);
+        QCOMPARE(mode->currentPage(), 1);
+
+        // Un tremblement isolé en sens inverse ne relance pas le geste en cours.
+        QCOMPARE(mode->handleWheelAt(-2.0, 0.0, true, 3312), false);
+        for (qint64 t = 3328; t <= 3600; t += 16)
+            mode->handleWheelAt(20.0, 0.0, true, t);
+        QCOMPARE(mode->currentPage(), 1);
+
+        // Crans de molette : délai fixe, un flux continu continue de tourner les pages.
+        QCOMPARE(mode->handleWheelAt(0.0, -120.0, false, 5000), true);
+        QCOMPARE(mode->currentPage(), 2);
+        QCOMPARE(mode->handleWheelAt(0.0, 120.0, false, 5100), false);
+        QCOMPARE(mode->handleWheelAt(0.0, 120.0, false, 5250), true);
+        QCOMPARE(mode->currentPage(), 1);
+    }
 };
 
 QTEST_MAIN(AppsGridTest)

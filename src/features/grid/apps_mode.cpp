@@ -190,30 +190,42 @@ bool AppsMode::handleWheel(double dx, double dy, bool isPixel) {
 
 bool AppsMode::handleWheelAt(double dx, double dy, bool isPixel, qint64 nowMs) {
     if (!isActive() || pageCount() <= 1) return false;
-    if (m_wheelCooldownUntilMs >= 0 && nowMs < m_wheelCooldownUntilMs) return false;
 
     const double raw = std::abs(dx) >= std::abs(dy) ? dx : dy;
     if (raw == 0.0) return false;
+    if (!isPixel && m_wheelCooldownUntilMs >= 0 && nowMs < m_wheelCooldownUntilMs) return false;
 
-    if (m_lastWheelMs >= 0 && nowMs - m_lastWheelMs > WHEEL_RESET_MS) m_wheelAccum = 0.0;
-    if ((m_wheelAccum > 0.0 && raw < 0.0) || (m_wheelAccum < 0.0 && raw > 0.0)) m_wheelAccum = 0.0;
-
-    m_wheelAccum += raw;
+    if (m_lastWheelMs >= 0 && nowMs - m_lastWheelMs > WHEEL_RESET_MS) {
+        m_wheelAccum = 0.0;
+        m_spentGesture.reset();
+    }
     m_lastWheelMs = nowMs;
+
+    // Pavé tactile : le geste qui a déjà tourné une page est ignoré jusqu'à un silence ou une inversion.
+    const int direction = raw < 0.0 ? 1 : -1;
+    if (isPixel && m_spentGesture == direction) {
+        m_wheelAccum = 0.0;
+        return false;
+    }
+    if ((m_wheelAccum > 0.0 && raw < 0.0) || (m_wheelAccum < 0.0 && raw > 0.0)) m_wheelAccum = 0.0;
+    m_wheelAccum += raw;
 
     const double threshold = isPixel ? WHEEL_PIXEL_THRESHOLD : WHEEL_ANGLE_THRESHOLD;
     if (std::abs(m_wheelAccum) < threshold) return false;
 
-    const int delta = m_wheelAccum < 0.0 ? 1 : -1;
     m_wheelAccum = 0.0;
-    m_wheelCooldownUntilMs = nowMs + WHEEL_COOLDOWN_MS;
-    return turnPage(delta);
+    if (isPixel)
+        m_spentGesture = direction;
+    else
+        m_wheelCooldownUntilMs = nowMs + WHEEL_COOLDOWN_MS;
+    return turnPage(direction);
 }
 
 void AppsMode::resetWheelState() {
     m_wheelAccum = 0.0;
     m_lastWheelMs = -1;
     m_wheelCooldownUntilMs = -1;
+    m_spentGesture.reset();
 }
 
 void AppsMode::updateLayoutFromSettings() {

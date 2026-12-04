@@ -32,8 +32,6 @@ Item {
 
     function handleKey(event) {
         const ctrl = Boolean(event.modifiers & Qt.ControlModifier)
-        const alt = Boolean(event.modifiers & Qt.AltModifier)
-        const shift = Boolean(event.modifiers & Qt.ShiftModifier)
         switch (event.key) {
         case Qt.Key_PageUp:
             AppsGrid.turnPage(-1)
@@ -44,18 +42,14 @@ Item {
         case Qt.Key_Left:
             if (ctrl)
                 AppsGrid.turnPage(-1)
-            else if (!alt && !shift)
-                AppsGrid.moveHorizontal(-1)
             else
-                return false
+                AppsGrid.moveHorizontal(-1)
             return true
         case Qt.Key_Right:
             if (ctrl)
                 AppsGrid.turnPage(1)
-            else if (!alt && !shift)
-                AppsGrid.moveHorizontal(1)
             else
-                return false
+                AppsGrid.moveHorizontal(1)
             return true
         case Qt.Key_Up:
             AppsGrid.moveVertical(-1)
@@ -70,6 +64,7 @@ Item {
 
     ListView {
         id: pager
+        objectName: "appsPager"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -103,24 +98,11 @@ Item {
             userDragging = false
             if (width <= 0)
                 return
-            const page = Math.round(contentX / width)
+            const page = Math.round((contentX - originX) / width)
             if (page !== AppsGrid.currentPage)
                 AppsGrid.goToPage(page)
             if (currentIndex !== AppsGrid.currentPage)
                 currentIndex = AppsGrid.currentPage
-        }
-
-        WheelHandler {
-            target: null
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => {
-                const hasPixel = event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0
-                if (hasPixel)
-                    AppsGrid.handleWheel(event.pixelDelta.x, event.pixelDelta.y, true)
-                else
-                    AppsGrid.handleWheel(event.angleDelta.x, event.angleDelta.y, false)
-                event.accepted = true
-            }
         }
 
         delegate: Item {
@@ -159,6 +141,21 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // Un seul récepteur pour les deux axes (un WheelHandler n'en écoute qu'un). Sans bouton accepté,
+    // les clics et le glisser passent aux tuiles et au pager.
+    MouseArea {
+        anchors.fill: pager
+        visible: pager.visible
+        acceptedButtons: Qt.NoButton
+        onWheel: event => {
+            if (event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0)
+                AppsGrid.handleWheel(event.pixelDelta.x, event.pixelDelta.y, true)
+            else
+                AppsGrid.handleWheel(event.angleDelta.x, event.angleDelta.y, false)
+            event.accepted = true
         }
     }
 

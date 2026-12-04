@@ -6,6 +6,7 @@
 #include <QString>
 #include <QUrl>
 #include <QVariantList>
+#include <optional>
 #include <vector>
 
 #include "core/item.hpp"
@@ -90,6 +91,8 @@ private:
     double m_wheelAccum = 0.0;
     qint64 m_lastWheelMs = -1;
     qint64 m_wheelCooldownUntilMs = -1;
+    // Sens (±1 page) du geste pavé tactile qui a déjà tourné sa page.
+    std::optional<int> m_spentGesture;
 };
 
 void registerAppsGrid(ApplicationContext& ctx);
