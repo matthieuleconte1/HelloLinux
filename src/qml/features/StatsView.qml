@@ -44,7 +44,7 @@ Item {
                 text: Stats.title
                 color: Theme.text
                 font.family: Theme.fontFamily
-                font.pixelSize: 17 * Theme.textScale
+                font.pixelSize: Theme.titleFontSize
                 font.bold: true
                 elide: Text.ElideRight
             }
@@ -100,7 +100,7 @@ Item {
                 text: "14 derniers jours"
                 color: Theme.textDim
                 font.family: Theme.fontFamily
-                font.pixelSize: 12 * Theme.textScale
+                font.pixelSize: Theme.smallFontSize
             }
 
             Rectangle {
@@ -119,53 +119,53 @@ Item {
                     text: "Total"
                     color: Theme.textDim
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                 }
                 Text {
                     text: String(Stats.total)
                     color: Theme.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                 }
 
                 Text {
                     text: "7 jours"
                     color: Theme.textDim
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                 }
                 Text {
                     text: String(Stats.week)
                     color: Theme.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                 }
 
                 Text {
                     text: "30 jours"
                     color: Theme.textDim
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                 }
                 Text {
                     text: String(Stats.month)
                     color: Theme.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                 }
 
                 Text {
                     text: "Appris"
                     color: Theme.textDim
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                 }
                 Text {
                     width: Math.max(0, detailPane.width - Theme.rowHeight * 3)
                     text: Stats.shortcutsText
                     color: Theme.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13 * Theme.textScale
+                    font.pixelSize: Theme.bodyFontSize
                     elide: Text.ElideRight
                 }
             }
@@ -177,7 +177,7 @@ Item {
             text: "Aucune statistique d'utilisation"
             color: Theme.textDim
             font.family: Theme.fontFamily
-            font.pixelSize: 14 * Theme.textScale
+            font.pixelSize: Theme.rowFontSize
         }
     }
 }

@@ -25,7 +25,7 @@ Item {
                 text: Output.command !== "" ? "$ " + Output.command : ""
                 color: Theme.text
                 font.family: Theme.fontMono
-                font.pixelSize: 13 * Theme.textScale
+                font.pixelSize: Theme.bodyFontSize
                 elide: Text.ElideMiddle
             }
 
@@ -43,7 +43,7 @@ Item {
                 }
                 color: Output.finished && Output.succeeded ? Theme.accent : Theme.textDim
                 font.family: Theme.fontFamily
-                font.pixelSize: 13 * Theme.textScale
+                font.pixelSize: Theme.bodyFontSize
             }
         }
 
@@ -80,7 +80,7 @@ Item {
                 color: Theme.text
                 selectionColor: Theme.accent
                 font.family: Theme.fontMono
-                font.pixelSize: 13 * Theme.textScale
+                font.pixelSize: Theme.bodyFontSize
                 text: (Output.isEmpty && !Output.running)
                     ? "<span style='color:" + Theme.textDim + "'>(aucune sortie)</span>"
                     : Output.richText
@@ -109,7 +109,14 @@ Item {
                     height: Theme.rowHeight * 0.68
                     width: copyHint.implicitWidth + Theme.rowHeight * 0.5
                     radius: Theme.radius * 0.4
-                    color: Theme.surface
+                    color: copyMouse.pressed ? Theme.tileSelection : (copyMouse.containsMouse ? Theme.selection : Theme.surface)
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.hoverMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     Text {
                         id: copyHint
@@ -117,11 +124,13 @@ Item {
                         text: "Copier la sortie  ↵"
                         color: Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 12 * Theme.textScale
+                        font.pixelSize: Theme.smallFontSize
                     }
 
                     MouseArea {
+                        id: copyMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         onClicked: Output.copyOutput()
                     }
                 }
@@ -130,7 +139,14 @@ Item {
                     height: Theme.rowHeight * 0.68
                     width: stateHint.implicitWidth + Theme.rowHeight * 0.5
                     radius: Theme.radius * 0.4
-                    color: Theme.surface
+                    color: stateMouse.pressed ? Theme.tileSelection : (stateMouse.containsMouse ? Theme.selection : Theme.surface)
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.hoverMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     Text {
                         id: stateHint
@@ -138,11 +154,13 @@ Item {
                         text: Output.running ? "Arrêter  Ctrl C" : "Relancer  Ctrl R"
                         color: Output.running ? Theme.accent : Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 12 * Theme.textScale
+                        font.pixelSize: Theme.smallFontSize
                     }
 
                     MouseArea {
+                        id: stateMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         onClicked: Output.running ? Output.cancel() : Output.rerun()
                     }
                 }
@@ -151,7 +169,14 @@ Item {
                     height: Theme.rowHeight * 0.68
                     width: termHint.implicitWidth + Theme.rowHeight * 0.5
                     radius: Theme.radius * 0.4
-                    color: Theme.surface
+                    color: termMouse.pressed ? Theme.tileSelection : (termMouse.containsMouse ? Theme.selection : Theme.surface)
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.hoverMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     Text {
                         id: termHint
@@ -159,11 +184,13 @@ Item {
                         text: "Dans le terminal  Ctrl ↵"
                         color: Theme.textDim
                         font.family: Theme.fontFamily
-                        font.pixelSize: 12 * Theme.textScale
+                        font.pixelSize: Theme.smallFontSize
                     }
 
                     MouseArea {
+                        id: termMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         onClicked: Output.openInTerminal()
                     }
                 }

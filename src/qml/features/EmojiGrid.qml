@@ -43,9 +43,17 @@ Item {
                         width: pillLabel.implicitWidth + 18
                         height: 26
                         radius: Theme.radius / 3
-                        color: active ? Theme.selection : (pillMouse.containsMouse ? Theme.surface : "transparent")
+                        color: pillMouse.pressed ? Theme.tileSelection
+                            : (active ? Theme.selection : (pillMouse.containsMouse ? Theme.surface : "transparent"))
                         border.width: active ? 1 : 0
                         border.color: Theme.accent
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.hoverMs
+                                easing.type: Easing.OutCubic
+                            }
+                        }
 
                         Text {
                             id: pillLabel
@@ -53,7 +61,7 @@ Item {
                             text: modelData.label
                             color: active ? Theme.selectionText : Theme.textDim
                             font.family: Theme.fontFamily
-                            font.pixelSize: 12 * Theme.textScale
+                            font.pixelSize: Theme.smallFontSize
                         }
 
                         MouseArea {
@@ -75,7 +83,7 @@ Item {
                 textFormat: Text.PlainText
                 color: Theme.textDim
                 font.family: Theme.fontFamily
-                font.pixelSize: 12 * Theme.textScale
+                font.pixelSize: Theme.smallFontSize
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -108,7 +116,30 @@ Item {
         cellWidth: Math.max(1, Math.floor(width / root.columns))
         cellHeight: cellWidth
 
-        onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
+        property bool springScroll: false
+
+        function follow() {
+            const from = contentY
+            positionViewAtIndex(currentIndex, GridView.Contain)
+            const to = contentY
+            if (!Theme.animations || from === to)
+                return
+            contentY = from
+            springScroll = true
+            contentY = to
+            springScroll = false
+        }
+
+        onCurrentIndexChanged: follow()
+
+        Behavior on contentY {
+            enabled: grid.springScroll
+            SpringAnimation {
+                spring: Theme.scrollSpring
+                damping: Theme.scrollDamping
+                epsilon: Theme.springEpsilon
+            }
+        }
 
         delegate: Item {
             id: cell
@@ -124,9 +155,17 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 3
                 radius: Theme.radius / 2
-                color: (cell.current || cellMouse.containsMouse) ? Theme.selection : "transparent"
+                color: cellMouse.pressed ? Theme.tileSelection
+                    : ((cell.current || cellMouse.containsMouse) ? Theme.selection : "transparent")
                 border.width: cell.current ? 1 : 0
                 border.color: Theme.accent
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.hoverMs
+                        easing.type: Easing.OutCubic
+                    }
+                }
             }
 
             Text {
@@ -155,6 +194,6 @@ Item {
         text: Launcher.emptyText
         color: Theme.textDim
         font.family: Theme.fontFamily
-        font.pixelSize: 14 * Theme.textScale
+        font.pixelSize: Theme.rowFontSize
     }
 }

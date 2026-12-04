@@ -28,7 +28,7 @@ Item {
     FontMetrics {
         id: bodyMetrics
         font.family: Theme.fontFamily
-        font.pixelSize: 13.5 * Theme.textScale
+        font.pixelSize: Theme.proseFontSize
     }
 
     Column {
@@ -95,8 +95,8 @@ Item {
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
-                pixelSize: (parent.blk && parent.blk.level === 1 ? 17
-                            : parent.blk && parent.blk.level === 2 ? 15 : 14) * Theme.textScale
+                pixelSize: parent.blk && parent.blk.level === 1 ? Theme.titleFontSize
+                           : parent.blk && parent.blk.level === 2 ? Theme.subtitleFontSize : Theme.rowFontSize
                 color: Theme.text
                 linkColor: Theme.accent
                 bold: true
@@ -116,7 +116,7 @@ Item {
             text: blk ? blk.blockText : ""
             fontFamily: Theme.fontFamily
             monoFamily: Theme.fontMono
-            pixelSize: 13.5 * Theme.textScale
+            pixelSize: Theme.proseFontSize
             color: Theme.text
             linkColor: Theme.accent
             onLinkActivated: url => root.linkActivated(url)
@@ -138,7 +138,7 @@ Item {
                 text: parent.blk ? parent.blk.marker : ""
                 color: Theme.textDim
                 font.family: Theme.fontFamily
-                font.pixelSize: 13.5 * Theme.textScale
+                font.pixelSize: Theme.proseFontSize
             }
 
             RichTextItem {
@@ -150,7 +150,7 @@ Item {
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
-                pixelSize: 13.5 * Theme.textScale
+                pixelSize: Theme.proseFontSize
                 color: Theme.text
                 linkColor: Theme.accent
                 onLinkActivated: url => root.linkActivated(url)
@@ -174,7 +174,7 @@ Item {
                 text: parent.isDone ? "☑" : "☐"
                 color: Theme.textDim
                 font.family: Theme.fontFamily
-                font.pixelSize: 13.5 * Theme.textScale
+                font.pixelSize: Theme.proseFontSize
             }
 
             RichTextItem {
@@ -186,7 +186,7 @@ Item {
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
-                pixelSize: 13.5 * Theme.textScale
+                pixelSize: Theme.proseFontSize
                 color: parent.isDone ? Theme.textDim : Theme.text
                 linkColor: Theme.accent
                 strikeout: parent.isDone
@@ -206,7 +206,7 @@ Item {
                 width: 2
                 height: parent.implicitHeight
                 color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.28)
-                radius: 1
+                radius: Theme.quoteBarRadius
             }
 
             RichTextItem {
@@ -218,7 +218,7 @@ Item {
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
-                pixelSize: 13.5 * Theme.textScale
+                pixelSize: Theme.proseFontSize
                 color: Theme.textDim
                 linkColor: Theme.accent
                 onLinkActivated: url => root.linkActivated(url)
@@ -233,7 +233,7 @@ Item {
             readonly property var blk: parent ? parent.block : null
             implicitHeight: codeText.implicitHeight + 20
             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06)
-            radius: 8
+            radius: Theme.codeRadius
 
             RichTextItem {
                 id: codeText
@@ -244,7 +244,7 @@ Item {
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontMono
                 monoFamily: Theme.fontMono
-                pixelSize: 12 * Theme.textScale
+                pixelSize: Theme.smallFontSize
                 color: Theme.text
                 plainMode: true
             }
@@ -258,7 +258,7 @@ Item {
                 text: parent.blk ? parent.blk.language : ""
                 color: Theme.textDim
                 font.family: Theme.fontMono
-                font.pixelSize: 9.5 * Theme.textScale
+                font.pixelSize: Theme.microFontSize
                 font.weight: Font.Medium
             }
         }
@@ -289,7 +289,7 @@ Item {
                     cache: LatexCache
                     source: mathRoot.blk ? mathRoot.blk.blockText : ""
                     fontFamily: Theme.fontMono
-                    pixelSize: 16 * Theme.textScale
+                    pixelSize: Theme.headingFontSize
                     color: Theme.text
                     display: true
                     onCopyRequested: latex => root.copyRequested(latex)
@@ -310,7 +310,7 @@ Item {
             rows: blk ? blk.tableRows : []
             fontFamily: Theme.fontFamily
             monoFamily: Theme.fontMono
-            pixelSize: 12.5 * Theme.textScale
+            pixelSize: Theme.tableFontSize
             color: Theme.text
             linkColor: Theme.accent
             onLinkActivated: url => root.linkActivated(url)
@@ -341,7 +341,7 @@ Item {
             text: blk ? blk.blockText : ""
             fontFamily: blk && blk.monospace ? Theme.fontMono : Theme.fontFamily
             monoFamily: Theme.fontMono
-            pixelSize: (blk && blk.monospace ? 12 : 13.5) * Theme.textScale
+            pixelSize: blk && blk.monospace ? Theme.smallFontSize : Theme.proseFontSize
             color: Theme.text
             plainMode: true
         }

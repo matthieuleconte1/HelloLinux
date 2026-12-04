@@ -47,7 +47,7 @@ Item {
                     : `Filtre : ${ClipboardHost.typeFilterLabel}`
                 color: Theme.textDim
                 font.family: Theme.fontFamily
-                font.pixelSize: 12 * Theme.textScale
+                font.pixelSize: Theme.smallFontSize
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -57,10 +57,18 @@ Item {
                 Layout.preferredHeight: 24
                 Layout.preferredWidth: filterButtonRow.implicitWidth + 14
                 radius: Theme.radius / 3
-                color: (root.filterMenuOpen || ClipboardHost.typeFilter !== "all" || filterArea.containsMouse)
-                    ? Theme.surface : "transparent"
+                color: filterArea.pressed ? Theme.selection
+                    : ((root.filterMenuOpen || ClipboardHost.typeFilter !== "all" || filterArea.containsMouse)
+                        ? Theme.surface : "transparent")
                 border.width: ClipboardHost.typeFilter !== "all" ? 1 : 0
                 border.color: Theme.accent
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.hoverMs
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 Row {
                     id: filterButtonRow
@@ -83,7 +91,7 @@ Item {
                         text: ClipboardHost.typeFilterLabel
                         color: Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 12 * Theme.textScale
+                        font.pixelSize: Theme.smallFontSize
                     }
                 }
 
@@ -128,7 +136,30 @@ Item {
             topMargin: 6
             bottomMargin: 8
 
-            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            property bool springScroll: false
+
+            function follow() {
+                const from = contentY
+                positionViewAtIndex(currentIndex, ListView.Contain)
+                const to = contentY
+                if (!Theme.animations || from === to)
+                    return
+                contentY = from
+                springScroll = true
+                contentY = to
+                springScroll = false
+            }
+
+            onCurrentIndexChanged: follow()
+
+            Behavior on contentY {
+                enabled: listView.springScroll
+                SpringAnimation {
+                    spring: Theme.scrollSpring
+                    damping: Theme.scrollDamping
+                    epsilon: Theme.springEpsilon
+                }
+            }
 
             section.property: "section"
             section.delegate: Text {
@@ -141,7 +172,7 @@ Item {
                 text: section
                 color: Theme.textDim
                 font.family: Theme.fontFamily
-                font.pixelSize: 12 * Theme.textScale
+                font.pixelSize: Theme.smallFontSize
             }
 
             delegate: Item {
@@ -163,7 +194,15 @@ Item {
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
                     radius: Theme.radius / 2
-                    color: (clipRow.current || rowMouse.containsMouse) ? Theme.selection : "transparent"
+                    color: rowMouse.pressed ? Theme.tileSelection
+                        : ((clipRow.current || rowMouse.containsMouse) ? Theme.selection : "transparent")
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.hoverMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                 }
 
                 RowLayout {
@@ -209,7 +248,7 @@ Item {
                         textFormat: Text.PlainText
                         color: clipRow.current ? Theme.selectionText : Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 14 * Theme.textScale
+                        font.pixelSize: Theme.rowFontSize
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -316,7 +355,7 @@ Item {
                         text: ClipboardHost.selectedHexColor
                         color: Theme.text
                         font.family: Theme.fontMono
-                        font.pixelSize: 16 * Theme.textScale
+                        font.pixelSize: Theme.headingFontSize
                     }
                 }
 
@@ -348,7 +387,7 @@ Item {
                                 textFormat: Text.PlainText
                                 color: Theme.text
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 13 * Theme.textScale
+                                font.pixelSize: Theme.bodyFontSize
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true
                             }
@@ -372,7 +411,7 @@ Item {
                         textFormat: Text.PlainText
                         color: Theme.text
                         font.family: ClipboardHost.selectedLooksLikeCode ? Theme.fontMono : Theme.fontFamily
-                        font.pixelSize: (ClipboardHost.selectedLooksLikeCode ? 12 : 13) * Theme.textScale
+                        font.pixelSize: ClipboardHost.selectedLooksLikeCode ? Theme.smallFontSize : Theme.bodyFontSize
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                 }
@@ -395,7 +434,7 @@ Item {
                         textFormat: Text.PlainText
                         color: Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 13 * Theme.textScale
+                        font.pixelSize: Theme.bodyFontSize
                         font.weight: Font.Medium
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -405,8 +444,16 @@ Item {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
                         radius: Theme.radius / 3
-                        color: (ClipboardHost.selectedPinned || pinMouse.containsMouse)
-                            ? Theme.surface : "transparent"
+                        color: pinMouse.pressed ? Theme.selection
+                            : ((ClipboardHost.selectedPinned || pinMouse.containsMouse)
+                                ? Theme.surface : "transparent")
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.hoverMs
+                                easing.type: Easing.OutCubic
+                            }
+                        }
 
                         Image {
                             anchors.centerIn: parent
@@ -435,7 +482,7 @@ Item {
                     textFormat: Text.PlainText
                     color: Theme.textDim
                     font.family: Theme.fontFamily
-                    font.pixelSize: 12 * Theme.textScale
+                    font.pixelSize: Theme.smallFontSize
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -445,7 +492,7 @@ Item {
                     textFormat: Text.PlainText
                     color: Theme.textDim
                     font.family: Theme.fontFamily
-                    font.pixelSize: 11 * Theme.textScale
+                    font.pixelSize: Theme.captionFontSize
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -461,7 +508,7 @@ Item {
                 : `Aucun élément dans « ${ClipboardHost.typeFilterLabel} »`
             color: Theme.textDim
             font.family: Theme.fontFamily
-            font.pixelSize: 14 * Theme.textScale
+            font.pixelSize: Theme.rowFontSize
         }
     }
 
@@ -506,7 +553,15 @@ Item {
                     width: parent.width
                     height: 30
                     radius: Theme.radius / 3
-                    color: (active || optArea.containsMouse) ? Theme.selection : "transparent"
+                    color: optArea.pressed ? Theme.tileSelection
+                        : ((active || optArea.containsMouse) ? Theme.selection : "transparent")
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.hoverMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     Text {
                         anchors.left: parent.left
@@ -515,7 +570,7 @@ Item {
                         text: modelData.label
                         color: active ? Theme.accent : Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 13 * Theme.textScale
+                        font.pixelSize: Theme.bodyFontSize
                     }
 
                     MouseArea {
