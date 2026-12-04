@@ -96,6 +96,21 @@ private slots:
         }
     }
 
+    void nonBmpCharactersStayWhole() {
+        // 𝔼 (U+1D53C) et 𝒪 (U+1D4AA) : un seul atome chacun, jamais deux demi-paires.
+        const auto result = parse(u"𝔼𝒪");
+        const auto* row = std::get_if<RowNode>(&result.root.value);
+        QVERIFY(row != nullptr);
+        QCOMPARE(row->nodes.size(), std::size_t{2});
+        const auto* first = std::get_if<AtomNode>(&row->nodes[0].value);
+        QVERIFY(first != nullptr);
+        QCOMPARE(first->text, QStringLiteral("𝔼"));
+        const auto* second = std::get_if<AtomNode>(&row->nodes[1].value);
+        QVERIFY(second != nullptr);
+        QCOMPARE(second->text, QStringLiteral("𝒪"));
+        QVERIFY(layout(u"\\frac{1}{𝒪(n)}", makeFont(16), true).width > 0.0);
+    }
+
     void malformedInputsDoNotCrash() {
         const QFont font = makeFont(16);
         constexpr std::array<QStringView, 9> MALFORMED = {

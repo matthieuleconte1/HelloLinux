@@ -453,8 +453,7 @@ private:
                 }
                 return Token{Token::Kind::Cmd, std::move(name)};
             }
-            const QChar sym = m_chars[m_i++];
-            return Token{Token::Kind::Cmd, QString(sym)};
+            return Token{Token::Kind::Cmd, takeCodePoint(m_chars[m_i++])};
         }
         switch (c.unicode()) {
         case u'{':
@@ -468,8 +467,18 @@ private:
         case u'&':
             return Token{Token::Kind::Amp, {}};
         default:
-            return Token{Token::Kind::Char, QString(c)};
+            return Token{Token::Kind::Char, takeCodePoint(c)};
         }
+    }
+
+    // Comme le Python, on avance d'un point de code : une paire de substitution (𝔼, 𝒪, emoji) reste entière.
+    QString takeCodePoint(QChar c) {
+        if (c.isHighSurrogate() && m_i < m_chars.size() && m_chars[m_i].isLowSurrogate()) {
+            const QChar low = m_chars[m_i++];
+            const std::array<QChar, 2> pair{c, low};
+            return QString(pair.data(), 2);
+        }
+        return QString(c);
     }
 
     std::optional<Token> peek() {
@@ -595,7 +604,10 @@ private:
         if (token.kind == Token::Kind::Close || token.kind == Token::Kind::Amp ||
             token.kind == Token::Kind::Sup || token.kind == Token::Kind::Sub)
             return std::nullopt;
-        if (token.kind == Token::Kind::Char) return parseCharacter(token.text[0]);
+        if (token.kind == Token::Kind::Char) {
+            if (token.text.size() > 1) return Node(AtomNode{token.text, AtomClass::Ord});
+            return parseCharacter(token.text[0]);
+        }
         return parseCommand(token.text);
     }
 
