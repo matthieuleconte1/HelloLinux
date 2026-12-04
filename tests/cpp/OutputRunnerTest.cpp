@@ -120,6 +120,34 @@ private slots:
         QCOMPARE(run.processGroup(), pid_t{-1});
     }
 
+    void ctrlCAndCtrlRGoThroughTheLauncherKeyPath() {
+        // Le champ de recherche garde le focus et avale Ctrl C (copie) : l'arrêt passe par
+        // Launcher.handleKey, appelé par Panel.handleKey avant tout le reste.
+        QTemporaryDir tmp;
+        Settings settings(tmp.filePath(QStringLiteral("settings.json")));
+        Registries registries;
+        LauncherModel launcher(registries);
+        StubDesktop desktop;
+        ShellPathCache pathCache;
+        ShellHistory history(tmp.filePath(QStringLiteral("shell_history.json")), settings, tmp.path());
+        OutputHost host(launcher, settings, desktop, history, pathCache);
+        registries.addMode(new OutputMode(host));
+
+        QVERIFY(!launcher.handleKey(Qt::Key_C, Qt::ControlModifier)); // racine : rien à faire
+
+        host.startRun(QStringLiteral("sleep 30"));
+        QCOMPARE(launcher.mode(), QStringLiteral("output"));
+        QTRY_VERIFY_WITH_TIMEOUT(host.running(), 3000);
+        QVERIFY(!launcher.handleKey(Qt::Key_C, Qt::NoModifier)); // un « c » tapé reste du texte
+        QVERIFY(launcher.handleKey(Qt::Key_C, Qt::ControlModifier));
+        QTRY_VERIFY_WITH_TIMEOUT(host.finished(), 5000);
+
+        QVERIFY(launcher.handleKey(Qt::Key_R, Qt::ControlModifier));
+        QTRY_VERIFY_WITH_TIMEOUT(host.running(), 3000);
+        host.cancel();
+        QTRY_VERIFY_WITH_TIMEOUT(host.finished(), 5000);
+    }
+
     void outputModeCopyTerminalAndBackActions() {
         QTemporaryDir tmp;
         Settings settings(tmp.filePath(QStringLiteral("settings.json")));

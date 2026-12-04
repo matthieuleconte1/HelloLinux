@@ -86,6 +86,7 @@ public:
 
     bool handleActivate(const QString& kind) override;
     bool handleBack() override;
+    bool handleKey(int key, int modifiers) override;
     void onLeave() override;
 
 private:

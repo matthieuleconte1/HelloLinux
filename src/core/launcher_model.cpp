@@ -115,6 +115,10 @@ void LauncherModel::enter(const QString& id) {
     switchTo(next, QString());
 }
 
+bool LauncherModel::handleKey(int key, int modifiers) {
+    return m_mode && m_mode->handleKey(key, modifiers);
+}
+
 bool LauncherModel::back() {
     if (!m_query.isEmpty()) {
         setQuery(QString());

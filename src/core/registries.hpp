@@ -58,6 +58,8 @@ public:
     // Surcharges optionnelles pour les modes à vue dédiée (ex. sortie terminal).
     virtual bool handleActivate(const QString&) { return false; }
     virtual bool handleBack() { return false; }
+    // Touche vue avant le champ de recherche (Qt::Key, Qt::KeyboardModifiers) ; true = traitée.
+    virtual bool handleKey(int /*key*/, int /*modifiers*/) { return false; }
     virtual void onLeave() {}
 
 signals:

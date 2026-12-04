@@ -164,6 +164,22 @@ bool OutputMode::handleBack() {
     return false;
 }
 
+bool OutputMode::handleKey(int key, int modifiers) {
+    // Comme la 2.1 : Ctrl C arrête la commande en cours, Ctrl R la relance une fois finie.
+    const auto mods =
+        Qt::KeyboardModifiers(modifiers) & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier);
+    if (mods != Qt::ControlModifier) return false;
+    if (key == Qt::Key_C && m_host.running()) {
+        m_host.cancel();
+        return true;
+    }
+    if (key == Qt::Key_R && !m_host.running() && m_host.finished()) {
+        m_host.rerun();
+        return true;
+    }
+    return false;
+}
+
 void OutputMode::onLeave() {
     if (m_host.running()) m_host.cancel();
 }

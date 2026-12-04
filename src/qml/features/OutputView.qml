@@ -7,20 +7,6 @@ Item {
 
     implicitHeight: Theme.rowHeight * 9
 
-    Shortcut {
-        sequences: ["Ctrl+C"]
-        context: Qt.WindowShortcut
-        enabled: Output.running
-        onActivated: Output.cancel()
-    }
-
-    Shortcut {
-        sequences: ["Ctrl+R"]
-        context: Qt.WindowShortcut
-        enabled: !Output.running && Output.command !== ""
-        onActivated: Output.rerun()
-    }
-
     Column {
         anchors.fill: parent
 

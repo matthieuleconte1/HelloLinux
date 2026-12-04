@@ -46,6 +46,10 @@ Item {
     }
 
     function handleKey(event) {
+        if (Launcher.handleKey(event.key, event.modifiers)) {
+            event.accepted = true
+            return
+        }
         const ctrl = event.modifiers & Qt.ControlModifier
         const alt = event.modifiers & Qt.AltModifier
         const shift = event.modifiers & Qt.ShiftModifier
