@@ -415,24 +415,24 @@ void Updater::downloaded(QNetworkReply*, std::shared_ptr<QTemporaryDir> work, Re
     const QString staged = work->filePath(QStringLiteral("staged"));
     // La liste des entrées est contrôlée avant d'extraire : un lien suivi d'un fichier écrit à travers lui
     // n'atteint jamais le disque (refusedEntry ne voit l'arbre qu'une fois extrait).
-    runTar({QStringLiteral("-tvzf"), archive},
-           [this, work, release, archive, staged](bool ok, QString verbose) {
-               if (!ok) return extracted(work, release, false);
-               runTar({QStringLiteral("-tzf"), archive}, [this, work, release, archive, staged,
-                                                          verbose](bool ok, QString names) {
-                   if (!ok) return extracted(work, release, false);
-                   if (const auto refused = refusedListing(verbose, names)) {
-                       work->remove();
-                       setState(State::Failed,
-                                QStringLiteral("L'archive contient un élément refusé : %1.").arg(*refused));
-                       return;
-                   }
-                   QDir().mkpath(staged);
-                   runTar({QStringLiteral("-xzf"), archive, QStringLiteral("-C"), staged,
-                           QStringLiteral("--no-same-owner"), QStringLiteral("--no-same-permissions")},
-                          [this, work, release](bool ok, QString) { extracted(work, release, ok); });
-               });
-           });
+    runTar(
+        {QStringLiteral("-tvzf"), archive}, [this, work, release, archive, staged](bool ok, QString verbose) {
+            if (!ok) return extracted(work, release, false);
+            runTar({QStringLiteral("-tzf"), archive}, [this, work, release, archive, staged,
+                                                       verbose](bool listed, QString names) {
+                if (!listed) return extracted(work, release, false);
+                if (const auto refused = refusedListing(verbose, names)) {
+                    work->remove();
+                    setState(State::Failed,
+                             QStringLiteral("L'archive contient un élément refusé : %1.").arg(*refused));
+                    return;
+                }
+                QDir().mkpath(staged);
+                runTar({QStringLiteral("-xzf"), archive, QStringLiteral("-C"), staged,
+                        QStringLiteral("--no-same-owner"), QStringLiteral("--no-same-permissions")},
+                       [this, work, release](bool unpacked, QString) { extracted(work, release, unpacked); });
+            });
+        });
 }
 
 void Updater::runTar(const QStringList& arguments, std::function<void(bool ok, QString out)> done) {

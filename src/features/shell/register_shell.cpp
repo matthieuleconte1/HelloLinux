@@ -81,38 +81,7 @@ void registerShellFeatures(ApplicationContext& ctx) {
         .secondary = std::nullopt,
     });
 
-    if (panelService.available()) {
-        registries.addCommand(Command{
-            .id = QStringLiteral("cmd.panel"),
-            .title = QStringLiteral("Panneau Plasma"),
-            .subtitle = QStringLiteral("Visibilité : %1").arg(panelService.cachedTitle()),
-            .keywords = QStringLiteral("panneau barre des taches menu bar masquer afficher autohide cacher"),
-            .icon = Icon::symbol(QStringLiteral("hello-panel-symbolic"), QStringLiteral("#613583")),
-            .action =
-                [&launcher, &panelService] {
-                    panelService.queryMode();
-                    launcher.enter(QStringLiteral("panel"));
-                },
-            .suggested = true,
-            .actionTitle = QStringLiteral("Ouvrir"),
-            .secondary = std::nullopt,
-        });
-        for (const PlasmaPanelModeSpec& spec : PLASMA_PANEL_MODES) {
-            const QString value = QString::fromLatin1(spec.value);
-            const QString title = QString::fromUtf8(spec.title);
-            registries.addCommand(Command{
-                .id = QStringLiteral("cmd.panel.") + value,
-                .title = QStringLiteral("Panneau : %1").arg(title),
-                .subtitle = QString::fromUtf8(spec.detail),
-                .keywords = QStringLiteral("panneau barre taches masquer autohide"),
-                .icon = Icon::symbol(QString::fromLatin1(spec.icon), QStringLiteral("#613583")),
-                .action = [&panelService, value, title] { panelService.applyMode(value, title); },
-                .suggested = false,
-                .actionTitle = QStringLiteral("Appliquer"),
-                .secondary = std::nullopt,
-            });
-        }
-    }
+    if (panelService.available()) registerPlasmaPanelCommands(registries, launcher, panelService);
 }
 
 } // namespace hello

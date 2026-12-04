@@ -8,6 +8,11 @@ void Registries::addCommand(Command command) {
     m_commands.emplace_back(std::move(command));
 }
 
+void Registries::setCommandSubtitle(const QString& id, const QString& subtitle) {
+    const auto it = std::ranges::find_if(m_commands, [&id](const Command& cmd) { return cmd.id == id; });
+    if (it != m_commands.end()) it->subtitle = subtitle;
+}
+
 const std::vector<Command>& Registries::commands() const {
     return m_commands;
 }
