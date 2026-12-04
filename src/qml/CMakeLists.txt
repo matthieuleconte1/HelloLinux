@@ -14,7 +14,9 @@ qt_add_qml_module(hello_qml
     RowIcon.qml
     ResultList.qml
     ResultRow.qml
+    AppTile.qml
     RecentTiles.qml
+    features/AppGrid.qml
     Footer.qml
     Keycap.qml
     ActionsMenu.qml

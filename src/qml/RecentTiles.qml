@@ -23,56 +23,22 @@ Item {
         Repeater {
             model: Launcher.tileCount > 0 ? Launcher.items : null
 
-            delegate: Rectangle {
+            delegate: AppTile {
                 id: tile
 
                 required property int index
-                required property string title
-                required property string iconKind
-                required property string iconName
-                required property string glyph
-
-                readonly property bool current: Launcher.selected === index
+                required title
+                required iconKind
+                required iconName
+                required glyph
 
                 visible: index < Launcher.tileCount
                 width: tiles.tileWidth
                 height: Theme.tileHeight
-                radius: Theme.tileRadius
-                color: current || mouse.containsMouse ? Theme.tileSelection : Theme.tileBackground
-                border.color: Theme.cardBorder
-                border.width: Theme.strokeWidth
-
-                RowIcon {
-                    x: Theme.padding
-                    y: Theme.padding
-                    width: Theme.iconSize
-                    height: Theme.iconSize
-                    boxed: false
-                    iconKind: tile.iconKind
-                    iconName: tile.iconName
-                    glyph: tile.glyph
-                }
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: Theme.padding
-                    text: tile.title
-                    color: Theme.text
-                    font.family: Theme.serifFamily
-                    font.pixelSize: Theme.tileFontSize
-                    elide: Text.ElideRight
-                }
-
-                MouseArea {
-                    id: mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: {
-                        Launcher.selected = tile.index
-                        Launcher.activate("primary")
-                    }
+                selected: Launcher.selected === index
+                onClicked: {
+                    Launcher.selected = tile.index
+                    Launcher.activate("primary")
                 }
             }
         }

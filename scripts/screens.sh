@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Captures de l'interface sans affichage (offscreen) : root-empty, root-results, actions, clipboard.
+# Captures de l'interface sans affichage (offscreen) : root-empty, root-results, actions, clipboard, apps.
 # Usage : scripts/screens.sh [dossier de sortie]   (défaut : build/screens)
 # Les données viennent d'un dossier temporaire : les vraies données de l'utilisateur ne sont jamais lues.
 set -euo pipefail
@@ -27,7 +27,7 @@ cat > "$tmp/data/hello/usage.json" <<JSON
 JSON
 
 status=0
-for state in root-empty root-results actions clipboard; do
+for state in root-empty root-results actions clipboard apps; do
     if XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=kde \
         "$hello" --selftest --screenshot "$state" --screenshot-dir "$out"; then
         echo "$out/$state.png"
