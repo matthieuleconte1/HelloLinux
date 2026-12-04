@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QKeyEvent>
+#include <QPointer>
 #include <QQmlError>
 #include <QQmlExtensionPlugin>
 #include <QQuickItem>
@@ -422,6 +423,21 @@ private slots:
     }
 
     // Commandes personnalisées : ajout, édition, suppression persistés dans Settings.
+    void releaseWindowDestroysItWhileEngineAlive() {
+        // À la sortie (aboutToQuit), la fenêtre des réglages doit disparaître tant que le moteur QML vit
+        // encore, sans réémettre openChanged ; elle se recrée ensuite normalement.
+        m_host->open(QString());
+        QPointer<QQuickWindow> win = m_host->window();
+        QVERIFY(win);
+        QSignalSpy openSpy(m_host, &SettingsHost::openChanged);
+        m_host->releaseWindow();
+        QVERIFY(win.isNull());
+        QVERIFY(m_host->window() == nullptr);
+        QCOMPARE(openSpy.count(), 0);
+        m_host->open(QString());
+        QVERIFY(m_host->window() != nullptr);
+    }
+
     void customCommandsRoundTrip() {
         const int initialCount = m_host->customCommands().size();
         QCOMPARE(initialCount, 3);

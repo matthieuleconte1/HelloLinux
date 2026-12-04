@@ -157,6 +157,8 @@ public:
     bool isOpen() const;
     int revision() const { return m_revision; }
     QQuickWindow* window() const { return m_window; }
+    // Détruit la fenêtre tout de suite, sans signal : appelé à aboutToQuit, tant que le moteur QML vit.
+    void releaseWindow();
 
     QString successTint() const;
     QString warningTint() const;

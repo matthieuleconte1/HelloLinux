@@ -1,5 +1,7 @@
 #include "settings-ui/settings_host.hpp"
 
+#include <QCoreApplication>
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QQmlComponent>
@@ -236,6 +238,9 @@ private:
 SettingsHost::SettingsHost(SettingsDeps deps, QObject* parent)
     : QObject(parent), m_deps(std::move(deps)), m_customModel(new CustomCommandsModel(this)) {
     m_customModel->sync(readCustomCommandRows(m_deps.settings));
+    // ~ApplicationContext détruit le moteur QML avant les services : la fenêtre doit partir avant.
+    if (auto* app = QCoreApplication::instance())
+        connect(app, &QCoreApplication::aboutToQuit, this, &SettingsHost::releaseWindow);
     connect(&m_deps.settings, &Settings::changed, this, &SettingsHost::onSettingChanged);
     if (m_deps.hotkey) {
         connect(m_deps.hotkey, &Hotkey::stateChanged, this, [this] {
@@ -264,9 +269,20 @@ SettingsHost::SettingsHost(SettingsDeps deps, QObject* parent)
 
 SettingsHost::~SettingsHost() {
     if (m_window) {
+        m_window->disconnect(this);
         m_window->close();
         m_window->deleteLater();
     }
+}
+
+void SettingsHost::releaseWindow() {
+    if (!m_window) return;
+    QQuickWindow* win = m_window;
+    m_window = nullptr;
+    win->disconnect(this);
+    win->close();
+    win->deleteLater();
+    QCoreApplication::sendPostedEvents(win, QEvent::DeferredDelete);
 }
 
 QQuickWindow* SettingsHost::ensureWindow() {
