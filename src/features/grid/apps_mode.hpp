@@ -16,6 +16,7 @@ namespace hello {
 
 class AppIndex;
 class ApplicationContext;
+class DesktopActions;
 class LauncherModel;
 class Settings;
 class Usage;
@@ -46,7 +47,7 @@ signals:
 
 public:
     AppsMode(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher,
-             QObject* parent = nullptr);
+             DesktopActions& desktop, QObject* parent = nullptr);
 
     // Valeurs de settings.py (PANEL_SIZES / grid_columns) et ui.py (_app_grid).
     static QSize panelDimensions(const QString& panelSize);
@@ -83,6 +84,7 @@ private:
     Usage& m_usage;
     Settings& m_settings;
     LauncherModel& m_launcher;
+    DesktopActions& m_desktop;
 
     int m_columns = 5;
     int m_rows = 3;

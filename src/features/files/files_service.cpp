@@ -3,9 +3,9 @@
 #include <QDir>
 #include <QFileInfo>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "features/files/paths_utils.hpp"
-#include "features/shell/desktop_actions.hpp"
 #include "search/usage.hpp"
 
 namespace hello {

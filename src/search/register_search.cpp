@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "core/application_context.hpp"
+#include "core/desktop_actions.hpp"
 #include "core/paths.hpp"
 #include "search/app_index.hpp"
 #include "search/apps_source.hpp"
@@ -16,13 +17,15 @@ void registerSearch(ApplicationContext& ctx) {
     auto& usage = ctx.addService(
         std::make_unique<Usage>(Paths::dataDir() + QStringLiteral("/usage.json"), ctx.settings()));
     auto& apps = ctx.addService(std::make_unique<AppIndex>());
+    auto& desktop = ctx.service<DesktopActions>();
 
     QObject::connect(&apps, &AppIndex::appsChanged, &ctx.launcher(), &LauncherModel::refresh);
 
     auto& registries = ctx.registries();
+    registries.addRootSource(std::make_unique<SuggestionsSource>(apps, registries, usage, ctx.settings(),
+                                                                 ctx.launcher(), desktop));
     registries.addRootSource(
-        std::make_unique<SuggestionsSource>(apps, registries, usage, ctx.settings(), ctx.launcher()));
-    registries.addRootSource(std::make_unique<AppsSource>(apps, usage, ctx.settings(), ctx.launcher()));
+        std::make_unique<AppsSource>(apps, usage, ctx.settings(), ctx.launcher(), desktop));
     registries.addRootSource(std::make_unique<CommandsSource>(registries, usage));
 
     registries.addCommand(Command{

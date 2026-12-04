@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/application_context.hpp"
+#include "core/desktop_actions.hpp"
 #include "core/item_model.hpp"
 #include "core/kind_icons.hpp"
 #include "core/launcher_model.hpp"
@@ -58,8 +59,10 @@ const PanelSpec& findPanelSpec(const QString& panelSize) {
 
 } // namespace
 
-AppsMode::AppsMode(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher, QObject* parent)
-    : Mode(parent), m_apps(apps), m_usage(usage), m_settings(settings), m_launcher(launcher) {
+AppsMode::AppsMode(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher,
+                   DesktopActions& desktop, QObject* parent)
+    : Mode(parent), m_apps(apps), m_usage(usage), m_settings(settings), m_launcher(launcher),
+      m_desktop(desktop) {
     m_wheelClock.start();
     updateLayoutFromSettings();
 
@@ -126,8 +129,8 @@ std::vector<Item> AppsMode::items(const QString& query) {
     std::vector<Item> out;
     out.reserve(found.size());
     for (const App* app : found) {
-        out.emplace_back(
-            makeAppItem(*app, running.value(app->desktopId), query, m_apps, m_usage, m_settings, m_launcher));
+        out.emplace_back(makeAppItem(*app, running.value(app->desktopId), query, m_apps, m_usage, m_settings,
+                                     m_launcher, m_desktop));
     }
     return out;
 }
@@ -287,10 +290,11 @@ void AppsMode::rebuildPages() {
 void registerAppsGrid(ApplicationContext& ctx) {
     auto& apps = ctx.service<AppIndex>();
     auto& usage = ctx.service<Usage>();
+    auto& desktop = ctx.service<DesktopActions>();
     auto& launcher = ctx.launcher();
     auto& registries = ctx.registries();
 
-    auto* mode = new AppsMode(apps, usage, ctx.settings(), launcher);
+    auto* mode = new AppsMode(apps, usage, ctx.settings(), launcher, desktop);
     registries.addMode(mode);
     qmlRegisterSingletonInstance("Hello.Core", 1, 0, "AppsGrid", mode);
 

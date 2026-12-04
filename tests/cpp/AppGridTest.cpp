@@ -63,6 +63,7 @@ private slots:
         m_ctx->engine().loadFromModule("Hello", "Main");
         m_window = qobject_cast<QQuickWindow*>(m_ctx->engine().rootObjects().value(0));
         QVERIFY(m_window != nullptr);
+        m_window->show();
         m_window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(m_window));
 

@@ -1,7 +1,8 @@
+#include <QApplication>
 #include <QClipboard>
 #include <QCommandLineParser>
+#include <QDBusConnection>
 #include <QDir>
-#include <QGuiApplication>
 #include <QImage>
 #include <QLinearGradient>
 #include <QPainter>
@@ -10,9 +11,12 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <cstdio>
+#include <memory>
 
 #include "core/application_context.hpp"
+#include "features/clipboard/data_control.hpp"
 #include "register.hpp"
+#include "system/single_instance.hpp"
 
 Q_IMPORT_QML_PLUGIN(HelloPlugin)
 
@@ -72,11 +76,14 @@ bool saveScreenshot(hello::ApplicationContext& ctx, const QString& path) {
 } // namespace
 
 int main(int argc, char* argv[]) {
-    QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("hello"));
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("Hello"));
-    QGuiApplication::setApplicationVersion(QStringLiteral(HELLO_VERSION));
-    QGuiApplication::setDesktopFileName(QStringLiteral(APP_ID));
+    // QApplication (et non QGuiApplication) : QSystemTrayIcon et son menu en ont besoin.
+    QApplication app(argc, argv);
+    QApplication::setApplicationName(QStringLiteral("hello"));
+    QApplication::setApplicationDisplayName(QStringLiteral("Hello"));
+    QApplication::setApplicationVersion(QStringLiteral(HELLO_VERSION));
+    QApplication::setDesktopFileName(QStringLiteral(APP_ID));
+    // Le panneau masqué, Hello reste en vie (zone de notification, raccourci).
+    QApplication::setQuitOnLastWindowClosed(false);
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Hello pour Linux"));
@@ -97,13 +104,27 @@ int main(int argc, char* argv[]) {
         QStringLiteral("Dossier des captures (dossier courant par défaut)."), QStringLiteral("dossier"),
         QStringLiteral("."));
     parser.addOption(screenshotDir);
+    hello::CliRequest::addOptions(parser);
     parser.process(app);
+    const hello::CliRequest request = hello::CliRequest::fromParser(parser);
+
+    // Une seule instance : la deuxième transmet sa commande à la première et sort, avant tout chargement.
+    auto instance = std::make_unique<hello::SingleInstance>();
+    if (!parser.isSet(selftest)) {
+        const auto claim = instance->claim(QDBusConnection::sessionBus(), request.toArguments());
+        if (claim.outcome != hello::SingleInstance::Outcome::Primary) return claim.code;
+        if (request.action == hello::CliRequest::Action::Quit) return 0;
+    }
 
     hello::ApplicationContext ctx;
+    auto& single = ctx.addService(std::move(instance));
     hello::registerAll(ctx);
 
     QObject::connect(&ctx.launcher(), &hello::LauncherModel::copyRequested, &app,
-                     [](const QString& text) { QGuiApplication::clipboard()->setText(text); });
+                     [&ctx](const QString& text) {
+                         if (!ctx.service<hello::DataControl>().copyText(text))
+                             QApplication::clipboard()->setText(text);
+                     });
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [&ctx] { ctx.settings().flush(); });
 
     int warnings = 0;
@@ -116,6 +137,8 @@ int main(int argc, char* argv[]) {
     ctx.launcher().refresh();
     ctx.engine().loadFromModule("Hello", "Main");
     if (ctx.engine().rootObjects().isEmpty()) return 1;
+
+    single.dispatch(request.toArguments());
 
     if (parser.isSet(selftest) && parser.isSet(screenshot)) {
         const QString state = parser.value(screenshot);
@@ -137,5 +160,5 @@ int main(int argc, char* argv[]) {
             QCoreApplication::exit(warnings > 0 ? 1 : 0);
         });
     }
-    return QGuiApplication::exec();
+    return QApplication::exec();
 }

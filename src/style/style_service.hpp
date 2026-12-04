@@ -4,8 +4,6 @@
 #include <QString>
 #include <QVariantMap>
 
-class QQuickWindow;
-
 namespace hello {
 
 class ApplicationContext;
@@ -24,8 +22,6 @@ public:
 
     QString style() const { return QStringLiteral("default"); }
     QVariantMap tokens() const { return m_tokens; }
-    // Flou du bureau derrière la carte (KWin), suivi des changements de taille ; sans effet ailleurs.
-    void blurBehind(QQuickWindow* window);
 
 signals:
     void tokensChanged();

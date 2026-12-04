@@ -2,9 +2,9 @@
 
 #include <algorithm>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "core/settings.hpp"
-#include "features/shell/desktop_actions.hpp"
 #include "features/shell/shell_history.hpp"
 #include "features/shell/shell_run.hpp"
 #include "features/shell/shell_utils.hpp"

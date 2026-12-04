@@ -8,9 +8,9 @@
 #include <set>
 #include <utility>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "features/process/process_service.hpp"
-#include "features/shell/desktop_actions.hpp"
 
 namespace hello {
 

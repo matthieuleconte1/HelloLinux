@@ -11,6 +11,7 @@
 #include "search/app_index.hpp"
 #include "search/register_search.hpp"
 #include "search/usage.hpp"
+#include "system/register_system.hpp"
 
 using namespace hello;
 
@@ -90,6 +91,7 @@ private slots:
         ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerAppsGrid(ctx);
 
@@ -139,6 +141,7 @@ private slots:
         ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerAppsGrid(ctx);
 
@@ -219,6 +222,7 @@ private slots:
         ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerAppsGrid(ctx);
 
@@ -253,6 +257,7 @@ private slots:
         ScopedEnv language("LANGUAGE", {});
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerAppsGrid(ctx);
 
@@ -306,6 +311,7 @@ private slots:
         ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerAppsGrid(ctx);
 
@@ -355,6 +361,7 @@ private slots:
         ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerAppsGrid(ctx);
 
@@ -414,6 +421,7 @@ private slots:
         ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerAppsGrid(ctx);
 

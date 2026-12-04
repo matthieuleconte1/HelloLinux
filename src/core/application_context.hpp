@@ -36,9 +36,15 @@ public:
     }
 
     template <class T> T& service() {
-        for (const auto& [type, ptr] : m_services)
-            if (type == std::type_index(typeid(T))) return *static_cast<T*>(ptr.get());
+        if (T* found = findService<T>()) return *found;
         qFatal("Service absent : %s", typeid(T).name());
+    }
+
+    // nullptr si le service n'a pas (encore) été ajouté.
+    template <class T> T* findService() {
+        for (const auto& [type, ptr] : m_services)
+            if (type == std::type_index(typeid(T))) return static_cast<T*>(ptr.get());
+        return nullptr;
     }
 
 private:

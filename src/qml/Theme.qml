@@ -58,6 +58,8 @@ QtObject {
     readonly property real iconSize: tokens.iconSize
     readonly property real panelWidth: tokens.panelWidth
     readonly property real panelHeight: tokens.panelHeight
+    readonly property real panelMinTop: tokens.panelMinTop
+    readonly property real panelUpperFraction: tokens.panelUpperFraction
 
     // Mouvement
     readonly property bool animations: tokens.animations
