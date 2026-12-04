@@ -73,7 +73,6 @@ add_library(hello_lib STATIC
   src/text/latex_parser.cpp
   src/text/latex_layout.cpp
   src/text/markdown_view.cpp
-  src/features/shell/desktop_actions.cpp
   src/features/shell/shell_utils.cpp
   src/features/shell/terminal_buffer.cpp
   src/features/shell/shell_run.cpp

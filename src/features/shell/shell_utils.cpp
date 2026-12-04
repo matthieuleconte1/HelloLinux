@@ -69,6 +69,14 @@ QString shellQuote(const QString& s) {
     return u'\'' + quoted + u'\'';
 }
 
+QString shellJoin(const QStringList& words) {
+    QStringList quoted;
+    quoted.reserve(words.size());
+    for (const QString& word : words)
+        quoted.append(shellQuote(word));
+    return quoted.join(u' ');
+}
+
 } // namespace shell_utils
 
 ShellPathCache::ShellPathCache(QObject* parent) : QObject(parent) {

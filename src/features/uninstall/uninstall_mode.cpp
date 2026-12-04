@@ -10,7 +10,9 @@
 #include <utility>
 
 #include "core/application_context.hpp"
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
+#include "features/shell/shell_utils.hpp"
 #include "search/app_index.hpp"
 #include "search/fuzzy.hpp"
 
@@ -18,58 +20,12 @@ namespace hello {
 
 namespace uninstall {
 
-namespace {
-
-void defaultReveal(const QString& path) {
-    const QFileInfo fi(path);
-    const QString dir = fi.isDir() ? fi.absoluteFilePath() : fi.absolutePath();
-    if (!dir.isEmpty()) QProcess::startDetached(QStringLiteral("xdg-open"), {dir});
-}
-
-// Comme desktop.run_in_terminal (2.1) : la commande dans le shell de l'utilisateur, puis un shell reste
-// ouvert. Repli tant que src/system/desktop (tâche 2) n'est pas branché par setTerminalHandler.
-void defaultRunInTerminal(const QStringList& command) {
-    QString sh = QString::fromLocal8Bit(qgetenv("SHELL"));
-    if (sh.isEmpty()) sh = QStandardPaths::findExecutable(QStringLiteral("bash"));
-    QStringList quoted;
-    quoted.reserve(command.size());
-    for (const QString& part : command) {
-        QString q = part;
-        q.replace(u'\'', QStringLiteral("'\\''"));
-        quoted.append(u'\'' + q + u'\'');
-    }
-    const QStringList argv{sh, QStringLiteral("-lic"),
-                           quoted.join(u' ') + QStringLiteral("; exec ") + sh + QStringLiteral(" -l")};
-    struct Term {
-        const char* bin;
-        const char* flag;
-    };
-    static constexpr auto TERMS = std::to_array<Term>({{"xdg-terminal-exec", nullptr},
-                                                       {"konsole", "-e"},
-                                                       {"gnome-terminal", "--"},
-                                                       {"kitty", nullptr},
-                                                       {"alacritty", "-e"},
-                                                       {"foot", nullptr},
-                                                       {"xterm", "-e"}});
-    for (const Term& t : TERMS) {
-        const QString bin = QStandardPaths::findExecutable(QString::fromLatin1(t.bin));
-        if (bin.isEmpty()) continue;
-        QStringList args;
-        if (t.flag) args.append(QString::fromLatin1(t.flag));
-        args.append(argv);
-        if (QProcess::startDetached(bin, args)) return;
-    }
-}
-
-} // namespace
-
 UninstallController::UninstallController(AppIndex& apps, LauncherModel& launcher,
                                          std::shared_ptr<CommandRunner> runner,
                                          std::shared_ptr<FileTrasher> trasher, PlannerEnvironment env,
                                          QObject* parent)
     : QObject(parent), m_apps(apps), m_launcher(launcher), m_runner(std::move(runner)),
-      m_trasher(std::move(trasher)), m_env(std::move(env)), m_revealHandler(defaultReveal),
-      m_terminalHandler(defaultRunInTerminal), m_quitAppHandler([this](const App& app) {
+      m_trasher(std::move(trasher)), m_env(std::move(env)), m_quitAppHandler([this](const App& app) {
           const QList<int> pids = m_apps.running().value(app.desktopId);
           if (!pids.isEmpty()) m_apps.quit(pids);
       }),
@@ -412,6 +368,10 @@ void registerUninstall(ApplicationContext& ctx) {
     auto trasher = std::make_shared<uninstall::SystemFileTrasher>();
     auto& controller = ctx.addService(std::make_unique<uninstall::UninstallController>(
         apps, launcher, std::move(runner), std::move(trasher)));
+    auto& desktop = ctx.service<DesktopActions>();
+    controller.setRevealHandler([&desktop](const QString& path) { desktop.reveal({path}); });
+    controller.setTerminalHandler(
+        [&desktop](const QStringList& command) { desktop.runInTerminal(shell_utils::shellJoin(command)); });
 
     registries.addMode(new uninstall::UninstallPickerMode(apps, controller));
     registries.addMode(new uninstall::UninstallFilesMode(controller));

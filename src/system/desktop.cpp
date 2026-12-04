@@ -9,12 +9,12 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QProcess>
-#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
 #include <array>
 
 #include "core/settings.hpp"
+#include "features/shell/shell_utils.hpp"
 #include "search/launch_env.hpp"
 
 namespace hello {
@@ -100,36 +100,18 @@ void Desktop::openUri(const QString& uri) {
     if (!QDesktopServices::openUrl(QUrl(uri))) spawn({QStringLiteral("xdg-open"), uri});
 }
 
-QString Desktop::userShell() {
+QString Desktop::userShell() const {
     const QString shell = qEnvironmentVariable("SHELL");
     if (!shell.isEmpty()) return shell;
     const QString zsh = QStandardPaths::findExecutable(QStringLiteral("zsh"));
     return zsh.isEmpty() ? QStringLiteral("/bin/bash") : zsh;
 }
 
-QString Desktop::shellQuote(const QString& word) {
-    // Comme shlex (re.ASCII) : tout caractère non ASCII est cité.
-    static const QRegularExpression UNSAFE(QStringLiteral(R"([^\w@%+=:,./-])"));
-    if (word.isEmpty()) return QStringLiteral("''");
-    if (!UNSAFE.match(word).hasMatch()) return word;
-    QString quoted = word;
-    quoted.replace(u'\'', QStringLiteral("'\"'\"'"));
-    return u'\'' + quoted + u'\'';
-}
-
-QString Desktop::shellJoin(const QStringList& words) {
-    QStringList quoted;
-    quoted.reserve(words.size());
-    for (const QString& word : words)
-        quoted.append(shellQuote(word));
-    return quoted.join(u' ');
-}
-
 QStringList Desktop::terminalArgv(const TerminalInfo& terminal, const QString& shell,
                                   const std::optional<QString>& command, const QString& directory) {
     const QStringList inner =
         command ? QStringList{shell, QStringLiteral("-lic"),
-                              QStringLiteral("%1; exec %2 -l").arg(*command, shellQuote(shell))}
+                              QStringLiteral("%1; exec %2 -l").arg(*command, shell_utils::shellQuote(shell))}
                 : QStringList{shell, QStringLiteral("-l")};
     QStringList out;
     out.reserve(terminal.argv.size() + inner.size());
@@ -156,37 +138,39 @@ void Desktop::openWithEditor(const QString& path) {
     if (const auto e = editor()) spawn({e->command, path});
 }
 
-QList<TerminalInfo> Desktop::installedTerminals() {
-    QList<TerminalInfo> out;
+std::vector<TerminalInfo> Desktop::installedTerminals() {
+    std::vector<TerminalInfo> out;
+    out.reserve(TERMINALS.size());
     for (const TerminalSpec& spec : TERMINALS)
-        if (installed(spec.command)) out.append(toInfo(spec));
+        if (installed(spec.command)) out.emplace_back(toInfo(spec));
     return out;
 }
 
-QList<EditorInfo> Desktop::installedEditors() {
-    QList<EditorInfo> out;
+std::vector<EditorInfo> Desktop::installedEditors() {
+    std::vector<EditorInfo> out;
+    out.reserve(EDITORS.size());
     for (const EditorSpec& spec : EDITORS)
         if (installed(spec.command))
-            out.append({QString::fromLatin1(spec.command), QString::fromUtf8(spec.name)});
+            out.emplace_back(QString::fromLatin1(spec.command), QString::fromUtf8(spec.name));
     return out;
 }
 
 TerminalInfo Desktop::terminal() const {
-    const QList<TerminalInfo> found = installedTerminals();
+    std::vector<TerminalInfo> found = installedTerminals();
     const QString chosen = m_settings.value(QStringLiteral("terminal")).toString();
-    for (const TerminalInfo& t : found)
-        if (t.command == chosen) return t;
-    return found.isEmpty() ? toInfo(TERMINALS.back()) : found.first();
+    for (TerminalInfo& t : found)
+        if (t.command == chosen) return std::move(t);
+    return found.empty() ? toInfo(TERMINALS.back()) : std::move(found.front());
 }
 
 std::optional<EditorInfo> Desktop::editor() const {
     const QString chosen = m_settings.value(QStringLiteral("editor")).toString();
     if (chosen == QLatin1String("none")) return std::nullopt;
-    const QList<EditorInfo> found = installedEditors();
-    for (const EditorInfo& e : found)
-        if (e.command == chosen) return e;
-    if (found.isEmpty()) return std::nullopt;
-    return found.first();
+    std::vector<EditorInfo> found = installedEditors();
+    for (EditorInfo& e : found)
+        if (e.command == chosen) return std::move(e);
+    if (found.empty()) return std::nullopt;
+    return std::move(found.front());
 }
 
 std::optional<QString> Desktop::applicationName(const QString& desktopId) {

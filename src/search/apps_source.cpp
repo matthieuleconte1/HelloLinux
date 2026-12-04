@@ -2,16 +2,16 @@
 
 #include <QTimer>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "core/settings.hpp"
 #include "search/app_index.hpp"
 #include "search/usage.hpp"
-#include "system/desktop.hpp"
 
 namespace hello {
 
 Item makeAppItem(const App& app, const QList<int>& pids, const QString& query, AppIndex& apps, Usage& usage,
-                 Settings& settings, LauncherModel& launcher, Desktop& desktop) {
+                 Settings& settings, LauncherModel& launcher, DesktopActions& desktop) {
     const bool isRunning = !pids.isEmpty();
 
     Item item;
@@ -56,7 +56,7 @@ Item makeAppItem(const App& app, const QList<int>& pids, const QString& query, A
 }
 
 AppsSource::AppsSource(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher,
-                       Desktop& desktop)
+                       DesktopActions& desktop)
     : m_apps(apps), m_usage(usage), m_settings(settings), m_launcher(launcher), m_desktop(desktop) {}
 
 void AppsSource::collect(const RootQuery& query, std::vector<Scored>& out) {

@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "core/application_context.hpp"
+#include "core/desktop_actions.hpp"
 #include "core/paths.hpp"
 #include "features/custom/custom_commands_source.hpp"
 #include "features/files/file_url_source.hpp"
@@ -14,7 +15,6 @@
 #include "features/panel/plasma_panel.hpp"
 #include "features/process/ports_service.hpp"
 #include "features/process/process_service.hpp"
-#include "features/shell/desktop_actions.hpp"
 #include "features/shell/output_host.hpp"
 #include "features/shell/shell_history.hpp"
 #include "features/shell/shell_source.hpp"
@@ -32,7 +32,7 @@ void registerShellFeatures(ApplicationContext& ctx) {
     auto& launcher = ctx.launcher();
     auto& registries = ctx.registries();
 
-    auto& desktop = ctx.addService<DesktopActions>(std::make_unique<DefaultDesktopActions>(settings));
+    auto& desktop = ctx.service<DesktopActions>();
     auto& pathCache = ctx.addService(std::make_unique<ShellPathCache>());
     pathCache.loadUserPathAsync(desktop.userShell());
     auto& history = ctx.addService(

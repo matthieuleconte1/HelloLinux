@@ -11,6 +11,7 @@ namespace hello {
 
 void registerAll(ApplicationContext& ctx) {
     registerCore(ctx);
+    registerDesktop(ctx);
     registerSearch(ctx);
     registerUninstall(ctx);
     registerStyle(ctx);

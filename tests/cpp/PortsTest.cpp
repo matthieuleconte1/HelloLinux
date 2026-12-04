@@ -1,11 +1,11 @@
 #include <QTest>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "core/registries.hpp"
 #include "features/process/network_info.hpp"
 #include "features/process/ports_service.hpp"
 #include "features/process/process_service.hpp"
-#include "features/shell/desktop_actions.hpp"
 
 using namespace hello;
 

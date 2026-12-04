@@ -167,9 +167,8 @@ void addUpdateCommand(ApplicationContext& ctx, Updater& updater) {
 
 } // namespace
 
-Desktop& desktopService(ApplicationContext& ctx) {
-    if (Desktop* desktop = ctx.findService<Desktop>()) return *desktop;
-    return ctx.addService(std::make_unique<Desktop>(ctx.settings()));
+void registerDesktop(ApplicationContext& ctx) {
+    ctx.addService<DesktopActions>(std::make_unique<Desktop>(ctx.settings()));
 }
 
 void registerSystem(ApplicationContext& ctx) {

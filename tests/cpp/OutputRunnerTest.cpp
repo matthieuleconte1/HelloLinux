@@ -11,10 +11,10 @@
 #include <csignal>
 
 #include "core/application_context.hpp"
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "core/registries.hpp"
 #include "core/settings.hpp"
-#include "features/shell/desktop_actions.hpp"
 #include "features/shell/output_host.hpp"
 #include "features/shell/register_shell.hpp"
 #include "features/shell/shell_history.hpp"

@@ -8,7 +8,7 @@
 namespace hello {
 
 class AppIndex;
-class Desktop;
+class DesktopActions;
 class LauncherModel;
 class Settings;
 class Usage;
@@ -34,7 +34,7 @@ private:
 class SuggestionsSource : public RootSource {
 public:
     SuggestionsSource(AppIndex& apps, Registries& registries, Usage& usage, Settings& settings,
-                      LauncherModel& launcher, Desktop& desktop);
+                      LauncherModel& launcher, DesktopActions& desktop);
 
     Placement placement() const override { return Placement::Intercept; }
     int priority() const override { return 0; }
@@ -46,7 +46,7 @@ private:
     Usage& m_usage;
     Settings& m_settings;
     LauncherModel& m_launcher;
-    Desktop& m_desktop;
+    DesktopActions& m_desktop;
 };
 
 } // namespace hello

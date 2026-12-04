@@ -4,12 +4,12 @@
 #include <memory>
 
 #include "core/application_context.hpp"
+#include "core/desktop_actions.hpp"
 #include "core/paths.hpp"
 #include "search/app_index.hpp"
 #include "search/apps_source.hpp"
 #include "search/commands_source.hpp"
 #include "search/usage.hpp"
-#include "system/register_system.hpp"
 
 namespace hello {
 
@@ -17,7 +17,7 @@ void registerSearch(ApplicationContext& ctx) {
     auto& usage = ctx.addService(
         std::make_unique<Usage>(Paths::dataDir() + QStringLiteral("/usage.json"), ctx.settings()));
     auto& apps = ctx.addService(std::make_unique<AppIndex>());
-    auto& desktop = desktopService(ctx);
+    auto& desktop = ctx.service<DesktopActions>();
 
     QObject::connect(&apps, &AppIndex::appsChanged, &ctx.launcher(), &LauncherModel::refresh);
 

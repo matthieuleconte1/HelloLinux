@@ -3,9 +3,9 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "core/settings.hpp"
-#include "features/shell/desktop_actions.hpp"
 #include "features/shell/output_host.hpp"
 #include "search/fuzzy.hpp"
 #include "search/usage.hpp"

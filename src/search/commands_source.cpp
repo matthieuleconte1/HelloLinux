@@ -5,13 +5,13 @@
 #include <map>
 #include <ranges>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "core/settings.hpp"
 #include "search/app_index.hpp"
 #include "search/apps_source.hpp"
 #include "search/fuzzy.hpp"
 #include "search/usage.hpp"
-#include "system/desktop.hpp"
 
 namespace hello {
 
@@ -58,7 +58,7 @@ void CommandsSource::collect(const RootQuery& query, std::vector<Scored>& out) {
 }
 
 SuggestionsSource::SuggestionsSource(AppIndex& apps, Registries& registries, Usage& usage, Settings& settings,
-                                     LauncherModel& launcher, Desktop& desktop)
+                                     LauncherModel& launcher, DesktopActions& desktop)
     : m_apps(apps), m_registries(registries), m_usage(usage), m_settings(settings), m_launcher(launcher),
       m_desktop(desktop) {}
 
@@ -114,7 +114,7 @@ std::optional<std::vector<Item>> SuggestionsSource::intercept(const RootQuery& q
         hint.section = QStringLiteral("Terminal");
         hint.title = QStringLiteral("cd ~/dossier   ·   > commande shell");
         hint.subtitle = QStringLiteral("« cd ./code » ouvre ~/code dans %1 · Ctrl ↵ l'ouvre dans %2")
-                            .arg(m_desktop.fileManagerName(), m_desktop.terminal().name);
+                            .arg(m_desktop.fileManagerName(), m_desktop.terminalName());
         hint.icon = Icon::symbol(QStringLiteral("hello-terminal-symbolic"));
         hint.kind = ItemKind::Terminal;
         hint.primary =

@@ -19,6 +19,7 @@
 #include "features/uninstall/uninstall_mode.hpp"
 #include "search/app_index.hpp"
 #include "search/register_search.hpp"
+#include "system/register_system.hpp"
 
 using namespace hello;
 using namespace hello::uninstall;
@@ -578,6 +579,7 @@ private slots:
         writeFile(firefoxCfg + QStringLiteral("/prefs.js"), QByteArray(4096, 'x'));
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
 
         auto runner = std::make_shared<FakeCommandRunner>();
@@ -710,6 +712,7 @@ private slots:
             writeFile(home + QStringLiteral("/.config/demo-async.conf"), QByteArray(4096, 'z'));
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
 
         auto runner = std::make_shared<FakeCommandRunner>();
@@ -750,6 +753,7 @@ private slots:
         ScopedEnv xdgDirs("XDG_DATA_DIRS", QByteArray(QT_TESTCASE_SOURCEDIR "/data"));
 
         ApplicationContext ctx;
+        registerDesktop(ctx);
         registerSearch(ctx);
         registerUninstall(ctx);
 

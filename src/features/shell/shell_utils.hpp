@@ -22,6 +22,8 @@ bool hasOperators(QStringView s);
 
 // Échappe un argument pour le shell POSIX (équivalent de shlex.quote).
 QString shellQuote(const QString& s);
+// Arguments échappés et joints par des espaces (équivalent de shlex.join).
+QString shellJoin(const QStringList& words);
 
 } // namespace shell_utils
 

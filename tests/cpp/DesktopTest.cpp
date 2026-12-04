@@ -3,7 +3,9 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "core/desktop_actions.hpp"
 #include "core/settings.hpp"
+#include "features/shell/shell_utils.hpp"
 #include "system/desktop.hpp"
 
 using hello::Desktop;
@@ -85,21 +87,29 @@ private slots:
                               "ls; exec '/usr/bin/my shell' -l"}));
     }
 
-    // shlex.quote / shlex.join.
+    // shlex.quote / shlex.join (re.ASCII : tout caractère non ASCII est cité), un seul shellQuote.
     void shellQuoting() {
-        QCOMPARE(Desktop::shellQuote("abc-1.2/x_y"), QStringLiteral("abc-1.2/x_y"));
-        QCOMPARE(Desktop::shellQuote(""), QStringLiteral("''"));
-        QCOMPARE(Desktop::shellQuote("a b"), QStringLiteral("'a b'"));
-        QCOMPARE(Desktop::shellQuote("it's"), QStringLiteral("'it'\"'\"'s'"));
-        QCOMPARE(Desktop::shellJoin({"sudo", "pacman", "-Rns", "my app"}),
+        using hello::shell_utils::shellJoin;
+        using hello::shell_utils::shellQuote;
+        QCOMPARE(shellQuote("abc-1.2/x_y"), QStringLiteral("abc-1.2/x_y"));
+        QCOMPARE(shellQuote(""), QStringLiteral("''"));
+        QCOMPARE(shellQuote("a b"), QStringLiteral("'a b'"));
+        QCOMPARE(shellQuote("it's"), QStringLiteral("'it'\"'\"'s'"));
+        QCOMPARE(shellQuote("été"), QStringLiteral("'été'"));
+        QCOMPARE(shellJoin({"sudo", "pacman", "-Rns", "my app"}),
                  QStringLiteral("sudo pacman -Rns 'my app'"));
     }
 
+    // Desktop est l'unique implémentation de l'interface DesktopActions.
     void userShellFollowsEnvironment() {
+        Settings settings(m_dir.path() + "/settings3.json");
+        Desktop desktop(settings);
+        const hello::DesktopActions& actions = desktop;
         qputenv("SHELL", "/bin/fish");
-        QCOMPARE(Desktop::userShell(), QStringLiteral("/bin/fish"));
+        QCOMPARE(actions.userShell(), QStringLiteral("/bin/fish"));
         qunsetenv("SHELL");
-        QVERIFY(!Desktop::userShell().isEmpty());
+        QVERIFY(!actions.userShell().isEmpty());
+        QCOMPARE(actions.terminalName(), desktop.terminal().name);
     }
 };
 
