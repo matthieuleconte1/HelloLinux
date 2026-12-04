@@ -57,6 +57,10 @@ add_library(hello_lib STATIC
   src/features/uninstall/executor.cpp
   src/features/uninstall/uninstall_mode.cpp
   src/style/style_service.cpp
+  src/text/markdown.cpp
+  src/text/latex_parser.cpp
+  src/text/latex_layout.cpp
+  src/text/markdown_view.cpp
   src/register.cpp
 )
 target_include_directories(hello_lib PUBLIC src)

@@ -3,6 +3,7 @@
 #include "features/uninstall/uninstall_mode.hpp"
 #include "search/register_search.hpp"
 #include "style/style_service.hpp"
+#include "text/markdown_view.hpp"
 
 namespace hello {
 
@@ -11,6 +12,7 @@ void registerAll(ApplicationContext& ctx) {
     registerSearch(ctx);
     registerUninstall(ctx);
     registerStyle(ctx);
+    registerText(ctx);
 }
 
 } // namespace hello

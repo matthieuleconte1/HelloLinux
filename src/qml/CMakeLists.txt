@@ -21,4 +21,5 @@ qt_add_qml_module(hello_qml
     Theme.qml
     style/default/Selection.qml
     style/default/Background.qml
+    text/MarkdownView.qml
 )
