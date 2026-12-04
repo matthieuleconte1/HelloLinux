@@ -9,14 +9,14 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 |---|---|---|
 | 0 · Squelette | Claude | ✅ fusionnée (emoji perdus dans les JSON : corrigé) |
 | 1 · Recherche, frécence, apps | Gemini | ✅ fusionnée (apps fantômes, X-GNOME-FullName : corrigés) |
-| 2 · Système et mise à jour | Claude | en cours |
+| 2 · Système et mise à jour | Claude | reprise (coupée par le quota cette nuit, travail sauvegardé) |
 | 3 · Design Pond | Claude | ✅ fusionnée (captures : carte, tuiles, icône d’action dans le champ, pilule ; licence OFL ajoutée) |
-| 4 · Presse-papiers, emoji, couleurs | Gemini | en cours |
-| 5 · Fichiers, shell, processus | Gemini | en cours |
+| 4 · Presse-papiers, emoji, couleurs | Gemini | reprise (coupée par le quota cette nuit, travail sauvegardé) |
+| 5 · Fichiers, shell, processus | Gemini | terminée, en relecture |
 | 6 · Désinstallation | Gemini | ✅ fusionnée (un paquet système partait en silence avec -y : remis dans le terminal comme la 2.1) |
-| 7 · Markdown et LaTeX | Gemini | en cours |
+| 7 · Markdown et LaTeX | Gemini | terminée, en relecture (rendu très bon : formules, tableaux, matrices) |
 | 8 · Agent IA | Claude | à faire (après 7) |
-| 9 · Grille d'apps | Gemini | en cours |
+| 9 · Grille d'apps | Gemini | reprise (coupée par le quota cette nuit, travail sauvegardé) |
 | 10 · Réglages | Gemini | à faire |
 | 11 · Paquet, CI, install.sh | Claude | à faire |
 | 12 · Parité et bêta | toi + Claude | à faire |
@@ -30,3 +30,9 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
   - la désinstallation d'une vraie app de test (les agents n'ont rien désinstallé).
 - Le PC s'éteint à 4 h. Si des lots n'étaient pas finis à ce moment-là, ils sont listés ci-dessus comme « en cours ».
   Pour reprendre, dis-moi « reprends Hello 3.0 » : le journal de suivi dit où on en est.
+
+## Cette nuit
+
+Vers 3 h 15, les quotas Claude et Gemini ont été épuisés : les tâches 2, 4 et 9 se sont arrêtées en route.
+Leur travail était sur le disque ; je l'ai commité en « WIP » dans leurs dossiers de travail au redémarrage
+(13 h 09), puis je les ai relancées à partir de là.
