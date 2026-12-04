@@ -16,11 +16,19 @@ on:
 permissions:
   contents: read
 
+# Un seul run à la fois par branche ou tag : un nouveau push annule l'ancien, jamais un run de tag (publication).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 env:
   QT_VERSION: '6.10.1'
   ECM_VERSION: 'v6.22.0'
   LAYER_SHELL_QT_VERSION: 'v6.6.0'
+  KWINDOWSYSTEM_VERSION: 'v6.22.0'
+  PLASMA_WAYLAND_PROTOCOLS_VERSION: 'v1.20.0'
   WAYLAND_PROTOCOLS_VERSION: '1.45'
+  MESON_VERSION: '1.5.2'
 
 jobs:
   build:
@@ -37,11 +45,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build patchelf file python3-pip \
-            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            pkg-config libwayland-bin libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libfontconfig1-dev libfreetype6-dev libdbus-1-dev libglib2.0-dev libssl-dev \
             libx11-xcb-dev libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 dbus
-          pip install --user meson
+          pip install --user "meson==$MESON_VERSION"
 
       - name: Qt ${{ env.QT_VERSION }}
         uses: jurplel/install-qt-action@v4
@@ -58,15 +66,17 @@ jobs:
           ls "$QT_ROOT_DIR"/lib/libQt6WaylandClient.so.6 "$QT_ROOT_DIR"/lib/libQt6Svg.so.6
           ls -d "$QT_ROOT_DIR"/qml/QtQuick/Effects "$QT_ROOT_DIR"/qml/QtQuick/Layouts
 
-      - name: Cache LayerShellQt
+      - name: Cache LayerShellQt et KWindowSystem
         id: kde-cache
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/kde
-          key: kde-${{ runner.os }}-qt${{ env.QT_VERSION }}-ecm${{ env.ECM_VERSION }}-lsq${{ env.LAYER_SHELL_QT_VERSION }}-wp${{ env.WAYLAND_PROTOCOLS_VERSION }}
+          key: kde-${{ runner.os }}-qt${{ env.QT_VERSION }}-ecm${{ env.ECM_VERSION }}-lsq${{ env.LAYER_SHELL_QT_VERSION }}-kws${{ env.KWINDOWSYSTEM_VERSION }}-pwp${{ env.PLASMA_WAYLAND_PROTOCOLS_VERSION }}-wp${{ env.WAYLAND_PROTOCOLS_VERSION }}
 
-      # Avant GCC 13 : LayerShellQt est compilée avec le GCC 12 d'Ubuntu 22.04, sa libstdc++ suffit.
-      - name: wayland-protocols, ECM et LayerShellQt depuis les sources
+      # Avant GCC 13 : LayerShellQt et KWindowSystem sont compilées avec le GCC 12 d'Ubuntu 22.04, sa libstdc++
+      # suffit. KWindowSystem sans X11 ni QML : Hello n'en utilise que la partie Wayland (flou KWin, jeton
+      # xdg-activation), et l'archive n'exige ainsi aucune bibliothèque X de plus.
+      - name: wayland-protocols, ECM, LayerShellQt et KWindowSystem depuis les sources
         if: steps.kde-cache.outputs.cache-hit != 'true'
         env:
           KDE: ${{ runner.temp }}/kde
@@ -86,16 +96,29 @@ jobs:
             -DKDE_INSTALL_LIBDIR=lib -DKDE_INSTALL_PLUGINDIR=plugins -DKDE_INSTALL_QTPLUGINDIR=plugins \
             -DKDE_INSTALL_QMLDIR=qml -DLAYER_SHELL_QT_DECLARATIVE=OFF -DBUILD_TESTING=OFF
           cmake --build layer-shell-qt/build && cmake --install layer-shell-qt/build
+          git clone --depth 1 --branch "$PLASMA_WAYLAND_PROTOCOLS_VERSION" https://invent.kde.org/libraries/plasma-wayland-protocols.git
+          cmake -S plasma-wayland-protocols -B plasma-wayland-protocols/build -G Ninja \
+            -DCMAKE_PREFIX_PATH="$KDE" -DCMAKE_INSTALL_PREFIX="$KDE"
+          cmake --build plasma-wayland-protocols/build && cmake --install plasma-wayland-protocols/build
+          git clone --depth 1 --branch "$KWINDOWSYSTEM_VERSION" https://invent.kde.org/frameworks/kwindowsystem.git
+          cmake -S kwindowsystem -B kwindowsystem/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR;$KDE" -DCMAKE_INSTALL_PREFIX="$KDE" \
+            -DKDE_INSTALL_LIBDIR=lib -DKDE_INSTALL_PLUGINDIR=plugins -DKDE_INSTALL_QTPLUGINDIR=plugins \
+            -DKDE_INSTALL_QMLDIR=qml -DKWINDOWSYSTEM_X11=OFF -DKWINDOWSYSTEM_QML=OFF \
+            -DBUILD_TESTING=OFF -DBUILD_PYTHON_BINDINGS=OFF -DBUILD_QCH=OFF
+          cmake --build kwindowsystem/build && cmake --install kwindowsystem/build
 
-      # LayerShellQt rejoint la Qt embarquée : bundle.sh y trouve sa bibliothèque et son plugin.
-      - name: Installer LayerShellQt dans la Qt
+      # LayerShellQt et KWindowSystem rejoignent la Qt embarquée : bundle.sh y trouve leurs bibliothèques et
+      # leurs plugins.
+      - name: Installer LayerShellQt et KWindowSystem dans la Qt
         env:
           KDE: ${{ runner.temp }}/kde
         run: |
-          cp -a "$KDE"/lib/libLayerShellQt* "$QT_ROOT_DIR/lib/"
-          mkdir -p "$QT_ROOT_DIR/plugins/wayland-shell-integration"
+          cp -a "$KDE"/lib/libLayerShellQt* "$KDE"/lib/libKF6WindowSystem* "$QT_ROOT_DIR/lib/"
+          mkdir -p "$QT_ROOT_DIR/plugins/wayland-shell-integration" "$QT_ROOT_DIR/plugins/kf6/kwindowsystem"
           find "$KDE" -name 'liblayer-shell.so' -exec cp -a {} "$QT_ROOT_DIR/plugins/wayland-shell-integration/" \;
-          ls "$QT_ROOT_DIR/plugins/wayland-shell-integration"
+          cp -a "$KDE"/plugins/kf6/kwindowsystem/*.so "$QT_ROOT_DIR/plugins/kf6/kwindowsystem/"
+          ls "$QT_ROOT_DIR/plugins/wayland-shell-integration" "$QT_ROOT_DIR/plugins/kf6/kwindowsystem"
           echo "CMAKE_PREFIX_PATH=$QT_ROOT_DIR:$KDE" >> "$GITHUB_ENV"
 
       # Le code demande C++23 (std::expected, std::ranges::contains…) : GCC 13. Sa libstdc++ est liée en
@@ -106,12 +129,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends g++-13
 
+      # Une fonction facultative absente (outil ou paquet manquant) ne doit pas passer en silence : la
+      # configuration doit annoncer layer-shell, wayland data-control et KWindowSystem.
       - name: Compiler
         run: |
+          set -o pipefail
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc-13 -DCMAKE_CXX_COMPILER=g++-13 \
             -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
-            -DHELLO_LAYER_SHELL=ON -DHELLO_KWINDOWSYSTEM=OFF
+            -DHELLO_LAYER_SHELL=ON -DHELLO_KWINDOWSYSTEM=ON | tee cmake-configure.log
+          for feature in 'layer-shell ON' 'wayland data-control ON' 'KWindowSystem ON'; do
+            if ! grep -qF -- "Hello : $feature" cmake-configure.log; then
+              echo "::error::cmake n'annonce pas « Hello : $feature »"
+              exit 1
+            fi
+          done
           cmake --build build
 
       - name: Tests
@@ -164,8 +196,9 @@ jobs:
               libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 >/dev/null
             cd /tmp && tar -xzf "/w/Hello-linux-$VERSION.tar.gz"
             app="/tmp/Hello-linux-$VERSION"
-            if ldd "$app/bin/hello" "$app"/plugins/platforms/*.so | grep "not found"; then exit 1; fi
-            ldd "$app/bin/hello" | grep -E "Qt6|icu|LayerShell"
+            if ldd "$app/bin/hello" "$app"/lib/*.so* "$app"/plugins/platforms/*.so \
+                "$app"/plugins/kf6/kwindowsystem/*.so | grep "not found"; then exit 1; fi
+            ldd "$app/bin/hello" | grep -E "Qt6|icu|LayerShell|KF6WindowSystem"
             mkdir -p /tmp/home
             HOME=/tmp/home QT_QPA_PLATFORM=offscreen dbus-run-session -- "$app/bin/hello" --selftest
             echo "✓ selftest dans $(. /etc/os-release; echo "$PRETTY_NAME")"

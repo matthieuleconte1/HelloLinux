@@ -10,6 +10,29 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
+# Lancé par la mise à jour intégrée de la 2.1, install.sh hérite de ce que son bin/hello ajoute à l'environnement
+# (gtk4-layer-shell préchargée, son dossier dans PYTHONPATH) : la 3.x relancée ne doit pas les recevoir. Même règle
+# que src/search/launch_env.cpp ; les valeurs propres à l'utilisateur sont gardées.
+clean_inherited_env() {
+    local parts=() kept=() part
+    if [[ -n "${LD_PRELOAD+x}" ]]; then
+        IFS=': ' read -ra parts <<<"$LD_PRELOAD"
+        for part in "${parts[@]}"; do
+            [[ -n "$part" && ! "$part" =~ (^|/)libgtk4-layer-shell\.so(\.[0-9]+)*$ ]] && kept+=("$part")
+        done
+        if (( ${#kept[@]} )); then LD_PRELOAD=$(IFS=:; echo "${kept[*]}"); export LD_PRELOAD; else unset LD_PRELOAD; fi
+    fi
+    kept=()
+    if [[ -n "${PYTHONPATH+x}" ]]; then
+        IFS=: read -ra parts <<<"$PYTHONPATH"
+        for part in "${parts[@]}"; do
+            [[ -z "$part" || ( -f "$part/hello/__init__.py" && -f "$part/bin/hello" ) ]] || kept+=("$part")
+        done
+        if (( ${#kept[@]} )); then PYTHONPATH=$(IFS=:; echo "${kept[*]}"); export PYTHONPATH; else unset PYTHONPATH; fi
+    fi
+}
+clean_inherited_env
+
 APP_ID=io.github.matthieuleconte1.Hello
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 BIN_DIR="$HOME/.local/bin"
@@ -57,6 +80,17 @@ wait_gone() {
     return 1
 }
 
+# Attend jusqu'à 3 s que le nom D-Bus de Hello soit libéré ; faux s'il est encore tenu (ou invérifiable).
+wait_bus_free() {
+    local i pid
+    for (( i = 0; i < 30; i++ )); do
+        pid=$(bus_owner_pid) || return 1
+        [[ -z "$pid" ]] && return 0
+        sleep 0.1
+    done
+    return 1
+}
+
 # Arrête le Hello en cours, 2.1 (Python) ou 3.x (C++), sans compter sur le --quit du nouveau binaire.
 stop_hello() {
     local current pid
@@ -68,6 +102,8 @@ stop_hello() {
         else
             QT_QPA_PLATFORM=offscreen timeout 5 "$current" --quit >/dev/null 2>&1 || true
         fi
+        # --quit revient dès l'appel envoyé : on laisse l'instance finir de s'arrêter avant tout signal.
+        wait_bus_free && return 0
     fi
     if pid=$(bus_owner_pid); then
         # Encore là (2.1 figée, autre copie…) : signal au processus qui tient le nom, s'il s'agit bien de Hello.
@@ -90,6 +126,11 @@ if [[ "$MODE" == "uninstall" ]]; then
 fi
 
 VERSION=$(head -n1 VERSION)
+# Même règle que packaging/bundle.sh : jamais de chemin vide ou bizarre sous app/ (rm -rf plus bas).
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+    echo "VERSION invalide : « $VERSION »" >&2
+    exit 1
+fi
 TARGET="$APP_ROOT/$VERSION"
 
 # Dépendances : tout Qt est dans l'archive ; wl-clipboard et ydotool restent conseillés (Hello le redit au
@@ -108,7 +149,7 @@ if (( ${#missing[@]} )); then
     echo "(Hello marche sans, avec moins de fonctions.)"
 fi
 if command -v ldd >/dev/null; then
-    libs=$(ldd bin/hello plugins/platforms/*.so 2>/dev/null | awk '/not found/ { print $1 }' | sort -u | tr '\n' ' ')
+    libs=$(ldd bin/hello lib/*.so* plugins/platforms/*.so 2>/dev/null | awk '/not found/ { print $1 }' | sort -u | tr '\n' ' ')
     [[ -n "$libs" ]] && echo "  Bibliothèques système introuvables : $libs"
 fi
 
@@ -117,12 +158,22 @@ stop_hello
 # Le dossier de la version : la mise à jour intégrée l'a déjà décompressé là ; sinon on y copie l'archive.
 mkdir -p "$APP_ROOT"
 chmod 700 "$APP_ROOT"
+# Restes d'une installation interrompue.
+find "$APP_ROOT" -mindepth 1 -maxdepth 1 -type d \( -name '.install-*' -o -name '.replaced-*' \) \
+    -exec rm -rf {} + 2>/dev/null || true
 if [[ "$(readlink -f "$PWD")" != "$(readlink -f "$TARGET" 2>/dev/null || echo "$TARGET")" ]]; then
+    # Copie complète à côté, puis renommages : app/<version> est toujours soit l'ancien dossier, soit le nouveau.
     staging=$(mktemp -d "$APP_ROOT/.install-XXXXXX")
     cp -R "$PWD/." "$staging/"
-    rm -rf "$TARGET"
-    mv "$staging" "$TARGET"
-    chmod 755 "$TARGET"
+    chmod 755 "$staging"
+    if [[ -e "$TARGET" ]]; then
+        replaced=$(mktemp -u "$APP_ROOT/.replaced-XXXXXX")
+        mv -T "$TARGET" "$replaced"
+        mv -T "$staging" "$TARGET"
+        rm -rf "$replaced"
+    else
+        mv -T "$staging" "$TARGET"
+    fi
 fi
 cd "$TARGET"
 

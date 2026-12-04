@@ -546,6 +546,9 @@ private slots:
 
         auto& window = m_ctx->service<WindowController>();
         auto& updater = m_ctx->service<Updater>();
+        // Pas de vraie vérification GitHub à l'ouverture : Updater::busy() suivrait la requête réseau, pas
+        // l'IA.
+        m_ctx->settings().setValue(QStringLiteral("autoUpdateCheck"), false);
         QQuickWindow qwindow;
         qwindow.resize(720, 400);
         window.attach(&qwindow);
@@ -566,17 +569,18 @@ private slots:
 
         m_agent->startAgent(QStringLiteral("question"), 2);
         QVERIFY(m_agent->thinking());
-        QVERIFY(updater.busy());
+        QVERIFY(!updater.ready());
 
-        // Masquage via WindowController (Ctrl W / bascule) : l'IA continue et Updater reste occupé.
+        // Masquage via WindowController (Ctrl W / bascule) : l'IA continue et l'installation attend.
         window.hide(false);
         QVERIFY(!window.visible());
-        QVERIFY(updater.busy());
+        QVERIFY(!updater.ready());
+        QVERIFY(!updater.busy());
         QVERIFY(m_agent->inBackground());
 
         // L'IA termine pendant que Hello est masqué : notification + résultat non vu.
         QTRY_VERIFY_WITH_TIMEOUT(!m_agent->thinking(), 5000);
-        QVERIFY(!updater.busy());
+        QVERIFY(updater.ready());
         QVERIFY(m_agent->unseenResult());
         QVERIFY(m_agent->inBackground());
         QCOMPARE(m_notifier->sent, QStringList{"Claude Code a répondu | question — Réponse prête"});

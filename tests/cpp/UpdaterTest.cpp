@@ -184,13 +184,30 @@ private slots:
         m_github.reset();
     }
 
-    // Essai de migration local (scripts/test-migration.sh) : l'API des releases peut être remplacée.
+    // Essai de migration local (scripts/test-migration.sh) : l'API des releases peut être remplacée, mais
+    // seulement par une adresse de la boucle locale (http ou https) ; toute autre valeur est ignorée.
+    void defaultConfigReleasesUrlOverride_data() {
+        QTest::addColumn<QString>("value");
+        QTest::addColumn<bool>("accepted");
+        QTest::newRow("127.0.0.1") << QStringLiteral("http://127.0.0.1:8765/releases") << true;
+        QTest::newRow("localhost https") << QStringLiteral("https://localhost/releases.json") << true;
+        QTest::newRow("::1") << QStringLiteral("http://[::1]:9000/r") << true;
+        QTest::newRow("hôte distant") << QStringLiteral("https://example.org/releases") << false;
+        QTest::newRow("file") << QStringLiteral("file:///tmp/releases.json") << false;
+        QTest::newRow("ftp local") << QStringLiteral("ftp://127.0.0.1/releases") << false;
+        QTest::newRow("faux localhost") << QStringLiteral("http://localhost.example.org/r") << false;
+        QTest::newRow("autre 127/8") << QStringLiteral("http://127.0.0.2/r") << false;
+        QTest::newRow("illisible") << QStringLiteral("http://[::1/r") << false;
+    }
+
     void defaultConfigReleasesUrlOverride() {
+        QFETCH(QString, value);
+        QFETCH(bool, accepted);
+        const QUrl github("https://api.github.com/repos/matthieuleconte1/HelloLinux/releases?per_page=15");
         qunsetenv("HELLO_UPDATE_RELEASES_URL");
-        QCOMPARE(Updater::defaultConfig().releasesUrl,
-                 QUrl("https://api.github.com/repos/matthieuleconte1/HelloLinux/releases?per_page=15"));
-        qputenv("HELLO_UPDATE_RELEASES_URL", "http://127.0.0.1:8765/releases");
-        QCOMPARE(Updater::defaultConfig().releasesUrl, QUrl("http://127.0.0.1:8765/releases"));
+        QCOMPARE(Updater::defaultConfig().releasesUrl, github);
+        qputenv("HELLO_UPDATE_RELEASES_URL", value.toUtf8());
+        QCOMPARE(Updater::defaultConfig().releasesUrl, accepted ? QUrl(value) : github);
         qunsetenv("HELLO_UPDATE_RELEASES_URL");
     }
 
@@ -401,6 +418,81 @@ private slots:
         QVERIFY(!m_installed);
         QVERIFY(!QFile::exists(dataDir() + "/app/" + v));
         QCOMPARE(QFile::permissions(victim) & OPENED, QFileDevice::Permissions{});
+    }
+
+    // Archive piégée : un lien vers un dossier extérieur, puis un fichier écrit « à travers » ce lien. La
+    // liste des entrées est contrôlée avant toute extraction : rien n'est écrit hors du dossier de travail.
+    void rejectsWriteThroughSymlinkBeforeExtracting_data() {
+        QTest::addColumn<bool>("absolute");
+        QTest::newRow("lien absolu") << true;
+        QTest::newRow("lien en ../") << false;
+    }
+
+    void rejectsWriteThroughSymlinkBeforeExtracting() {
+        QFETCH(bool, absolute);
+        const QString v = "3.0.0-beta.2";
+        const QString outside = m_dir.path() + "/outside";
+        QDir(outside).removeRecursively();
+        QVERIFY(QDir().mkpath(outside));
+        QTemporaryDir src;
+        const QString name = "Hello-linux-" + v;
+        makeTree(src.path() + "/a/" + name, v);
+        // Depuis appDir/.update-XXXXXX/staged/Hello-linux-<v>/ : quatre niveaux jusqu'à m_dir.
+        QVERIFY(QFile::link(absolute ? outside : QStringLiteral("../../../../outside"),
+                            src.path() + "/a/" + name + "/evil"));
+        writeFile(src.path() + "/b/" + name + "/evil/pwned", "pwned\n");
+        const QString tarPath = src.path() + "/t.tar";
+        QProcess tar;
+        tar.start("tar", {"-cf", tarPath, "-C", src.path() + "/a", name});
+        QVERIFY(tar.waitForFinished() && tar.exitCode() == 0);
+        tar.start("tar", {"-rf", tarPath, "-C", src.path() + "/b", name + "/evil/pwned"});
+        QVERIFY(tar.waitForFinished() && tar.exitCode() == 0);
+        tar.start("gzip", {"-kf", tarPath});
+        QVERIFY(tar.waitForFinished() && tar.exitCode() == 0);
+        QFile gz(tarPath + ".gz");
+        QVERIFY(gz.open(QIODevice::ReadOnly));
+        m_github->set("/asset", {200, gz.readAll()});
+        publish({release(v, m_github->url("/asset"))});
+        m_updater->check();
+        QTRY_COMPARE_WITH_TIMEOUT(m_updater->state(), Updater::State::Failed, 10000);
+        QCOMPARE(m_updater->error(),
+                 QStringLiteral("L'archive contient un élément refusé : %1/evil.").arg(name));
+        QVERIFY(!m_installed);
+        QCOMPARE(QDir(outside).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden),
+                 QStringList{});
+        QVERIFY(!QFile::exists(dataDir() + "/app/" + v));
+        QCOMPARE(QDir(dataDir() + "/app").entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden),
+                 QStringList{});
+    }
+
+    // Liste d'entrées de tar (tar -tvzf puis tar -tzf) : seuls les fichiers et dossiers relatifs passent.
+    void refusedListing_data() {
+        QTest::addColumn<QString>("verbose");
+        QTest::addColumn<QString>("names");
+        QTest::addColumn<QString>("refused");
+        const QString dir = "drwxr-xr-x 0/0 0 2026-12-04 16:49 R/\n";
+        const QString file = "-rw-r--r-- 0/0 4 2026-12-04 16:49 R/a b\n";
+        QTest::newRow("propre") << dir + file << "R/\nR/a b\n" << QString();
+        QTest::newRow("lien") << dir + "lrwxrwxrwx 0/0 0 2026-12-04 16:49 R/l -> /etc\n"
+                              << "R/\nR/l\n"
+                              << "R/l";
+        QTest::newRow("lien dur") << dir + "hrw-r--r-- 0/0 0 2026-12-04 16:49 R/h link to R/a\n"
+                                  << "R/\nR/h\n"
+                                  << "R/h";
+        QTest::newRow("tube") << dir + "prw-r--r-- 0/0 0 2026-12-04 16:49 R/p\n" << "R/\nR/p\n" << "R/p";
+        QTest::newRow("absolu") << file << "/R/a b\n" << "/R/a b";
+        QTest::newRow("remonte") << file << "R/../../x\n" << "R/../../x";
+        QTest::newRow("..") << dir << "..\n" << "..";
+        QTest::newRow("listes incohérentes") << dir + file << "R/\n" << "R/";
+    }
+
+    void refusedListing() {
+        QFETCH(QString, verbose);
+        QFETCH(QString, names);
+        QFETCH(QString, refused);
+        const auto got = Updater::refusedListing(verbose, names);
+        QCOMPARE(got.value_or(QString()), refused);
+        QCOMPARE(got.has_value(), !refused.isEmpty());
     }
 
     // L'unique entrée de l'archive est un lien vers un dossier extérieur : jamais déplacé dans app/<v>.

@@ -6,12 +6,15 @@
 # Sans argument, l'archive est construite par packaging/bundle.sh (Qt du système). Tout se passe dans un dossier
 # temporaire : HOME et XDG_* y pointent, un bus D-Bus de session privé (dbus-run-session), pas d'affichage
 # (QT_QPA_PLATFORM=offscreen, WAYLAND_DISPLAY et DISPLAY retirés). Un petit serveur HTTP local imite l'API des
-# releases GitHub ; HELLO_UPDATE_RELEASES_URL y redirige les deux updaters.
+# releases GitHub ; l'updater de la 2.1 y est redirigé dans le script de l'essai (urllib), celui de la 3.0 par
+# HELLO_UPDATE_RELEASES_URL (acceptée seulement sur la boucle locale).
 #
 # 1. Une 2.1.4 « installée » (le Python du dépôt, lien ~/.local/bin/hello, lancement à l'ouverture de session) et
 #    une fausse instance 2.1 qui tient le nom D-Bus de Hello ; données 2.1 (frécence, presse-papiers, conversations).
 # 2. L'updater de la 2.1 (hello/updater.py) trouve la 3.0 en préversion, la télécharge, stage() l'accepte
-#    (__version__), install.sh --update arrête la 2.1, installe la 3.0 et la relance en arrière-plan.
+#    (__version__), install.sh --update arrête la 2.1, installe la 3.0 et la relance en arrière-plan. L'updater
+#    tourne avec l'environnement que pose le bin/hello de la 2.1 (gtk4-layer-shell dans LD_PRELOAD, son dossier
+#    dans PYTHONPATH) : la 3.0 relancée ne doit pas en hériter.
 # 3. La 3.0 relancée trouve une version suivante (même archive renumérotée), son updater C++ l'installe.
 # Les données 2.1 doivent sortir intactes de chaque étape.
 set -euo pipefail
@@ -87,7 +90,7 @@ if [[ "${1:-}" != "--inner" ]]; then
     export XDG_STATE_HOME="$HOME/.local/state" XDG_RUNTIME_DIR="$WORK/run"
     export QT_QPA_PLATFORM=offscreen
     export HELLO_UPDATE_RELEASES_URL="http://127.0.0.1:$PORT/releases.json"
-    unset WAYLAND_DISPLAY DISPLAY DBUS_SESSION_BUS_ADDRESS PYTHONPATH LD_PRELOAD XDG_CONFIG_DIRS
+    unset WAYLAND_DISPLAY DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_DIRS
     # Le vrai ~/.local/bin ne doit pas servir.
     PATH=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$REAL_HOME/.local/bin" | paste -sd:)
     export PATH REPO WORK VERSION NEXT PORT
@@ -225,12 +228,36 @@ ok "2.1.4 installée et en cours (pid $FAKE_PID)"
 
 # ── 2. L'updater de la 2.1 installe la 3.0 ──
 publish "$VERSION"
-PYTHONPATH="$OLD" timeout 120 python3 - "$VERSION" <<'PY' || fail "l'updater de la 2.1 a échoué"
+# L'environnement que pose le bin/hello de la 2.1 (bin/hello : même liste de chemins), plus un PYTHONPATH propre
+# à l'utilisateur, qui doit survivre.
+LAYER_SHELL="$WORK/absente/libgtk4-layer-shell.so"
+for lib in /usr/lib/libgtk4-layer-shell.so /usr/lib64/libgtk4-layer-shell.so \
+           /usr/lib/x86_64-linux-gnu/libgtk4-layer-shell.so /usr/lib/aarch64-linux-gnu/libgtk4-layer-shell.so \
+           /usr/lib/libgtk4-layer-shell.so.0 /usr/lib/x86_64-linux-gnu/libgtk4-layer-shell.so.0; do
+    if [[ -e "$lib" ]]; then LAYER_SHELL="$lib"; break; fi
+done
+USER_PY="$WORK/userpy"
+mkdir -p "$USER_PY"
+LD_PRELOAD="$LAYER_SHELL${LD_PRELOAD:+:$LD_PRELOAD}" PYTHONPATH="$OLD:$USER_PY${PYTHONPATH:+:$PYTHONPATH}" \
+    timeout 120 python3 - "$VERSION" <<'PY' || fail "l'updater de la 2.1 a échoué"
 import os, sys
+import urllib.request
 import gi
 from gi.repository import GLib
 from hello import updater
 from hello.updater import Updater
+
+# La 2.1.4 interroge l'API GitHub : l'essai la redirige vers le serveur local, sans toucher à hello/updater.py.
+_request = urllib.request.Request
+
+
+def local_request(url, *args, **kwargs):
+    if url.startswith("https://api.github.com/"):
+        url = os.environ["HELLO_UPDATE_RELEASES_URL"]
+    return _request(url, *args, **kwargs)
+
+
+urllib.request.Request = local_request
 
 version = sys.argv[1]
 loop = GLib.MainLoop()
@@ -267,14 +294,20 @@ wait_for 10 bash -c "! kill -0 $FAKE_PID 2>/dev/null" || fail "install.sh n'a pa
 wait $FAKE_PID 2>/dev/null || true
 ok "install.sh --update arrête la 2.1 et pointe ~/.local/bin/hello vers $NEW"
 
+# install.sh relance la 3.0 en dernier : une fois qu'elle tient le nom, .desktop, icône et autostart sont posés.
+wait_for 30 owner_exe_in "$NEW" || fail "la 3.0 ne s'est pas relancée"
 grep -qx "Exec=$BIN_DIR/hello" "$XDG_DATA_HOME/applications/$APP_ID.desktop" || fail ".desktop"
 [[ -f "$XDG_DATA_HOME/icons/hicolor/scalable/apps/$APP_ID.svg" ]] || fail "icône"
 grep -qx "Exec=$BIN_DIR/hello --background" "$AUTOSTART" || fail "lancement à l'ouverture de session non suivi"
 ok ".desktop, icône et lancement à l'ouverture de session suivis"
 
-wait_for 30 owner_exe_in "$NEW" || fail "la 3.0 ne s'est pas relancée"
 wait_for 15 missing "$XDG_DATA_HOME/hello/updated.json" || fail "la 3.0 n'a pas lu updated.json"
 ok "la 3.0 tourne (pid $(bus_owner_pid)) et a pris le relais de la mise à jour"
+NEW_ENV=$(tr '\0' '\n' < "/proc/$(bus_owner_pid)/environ")
+! grep -qE '^LD_PRELOAD=(.*[: ])?[^: ]*libgtk4-layer-shell' <<<"$NEW_ENV" || fail "la 3.0 a hérité de gtk4-layer-shell"
+! grep -qE "^PYTHONPATH=(.*:)?$OLD(:|\$)" <<<"$NEW_ENV" || fail "la 3.0 a hérité du PYTHONPATH de la 2.1"
+grep -qE "^PYTHONPATH=$USER_PY(:|\$)" <<<"$NEW_ENV" || fail "le PYTHONPATH de l'utilisateur a été perdu"
+ok "la 3.0 relancée n'a ni gtk4-layer-shell ni le dossier de la 2.1 dans son environnement"
 [[ "$(data_sums)" == "$SUMS" ]] || fail "données 2.1 modifiées par la mise à jour"
 ok "frécence, presse-papiers et conversations intacts"
 
