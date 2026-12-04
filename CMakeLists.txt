@@ -168,6 +168,8 @@ add_library(hello_lib STATIC
   src/agent/agent_desktop.cpp
   src/agent/agent_mode.cpp
   src/agent/chats_mode.cpp
+  src/settings-ui/settings_host.cpp
+  src/settings-ui/register_settings.cpp
   src/register.cpp
   ${HELLO_WAYLAND_PROTO_SRCS}
 )

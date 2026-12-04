@@ -31,4 +31,18 @@ qt_add_qml_module(hello_qml
     features/ColorView.qml
     agent/AgentView.qml
     agent/Attachment.qml
+    settings/SettingsWindow.qml
+    settings/SettingsGroup.qml
+    settings/SettingsSwitchRow.qml
+    settings/SettingsComboRow.qml
+    settings/SettingsSliderRow.qml
+    settings/SettingsSpinRow.qml
+    settings/SettingsEntryRow.qml
+    settings/SettingsStatusRow.qml
+    settings/SettingsButtonRow.qml
+    settings/GeneralPage.qml
+    settings/AppearancePage.qml
+    settings/SearchPage.qml
+    settings/ClipboardPage.qml
+    settings/AgentPage.qml
 )
