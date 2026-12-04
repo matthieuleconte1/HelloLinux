@@ -146,8 +146,10 @@ jobs:
           done
           cmake --build build
 
+      # Le test de parité lance la 2.1 avec le python3 du système, celui qui voit python3-gi
+      # (le runner met son propre Python en tête du PATH).
       - name: Tests
-        run: dbus-run-session -- ctest --test-dir build --output-on-failure
+        run: PATH="/usr/bin:$PATH" dbus-run-session -- ctest --test-dir build --output-on-failure
 
       - name: Selftest
         run: QT_QPA_PLATFORM=offscreen dbus-run-session -- ./build/hello --selftest
