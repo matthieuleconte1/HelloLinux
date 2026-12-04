@@ -264,7 +264,7 @@ private slots:
             return QStringLiteral("autohide");
         });
         QCOMPARE(panelService.queryMode(), std::optional<QString>{QStringLiteral("autohide")});
-        QCOMPARE(panelService.cachedTitle(), QStringLiteral("Masquage automatique"));
+        QCOMPARE(panelService.cachedTitle(), std::optional<QString>{QStringLiteral("Masquage automatique")});
 
         PanelMode panelMode(panelService);
         const auto panelItems = panelMode.items(QString());
