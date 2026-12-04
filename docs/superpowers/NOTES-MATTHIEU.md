@@ -9,13 +9,13 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 |---|---|---|
 | 0 · Squelette | Claude | ✅ fusionnée (emoji perdus dans les JSON : corrigé) |
 | 1 · Recherche, frécence, apps | Gemini | ✅ fusionnée (apps fantômes, X-GNOME-FullName : corrigés) |
-| 2 · Système et mise à jour | Claude | terminée, en relecture |
+| 2 · Système et mise à jour | Claude → Gemini | intégration en cours (reprise après quota Claude) |
 | 3 · Design Pond | Claude | ✅ fusionnée (captures : carte, tuiles, icône d’action dans le champ, pilule ; licence OFL ajoutée) |
-| 4 · Presse-papiers, emoji, couleurs | Gemini | reprise (coupée par le quota cette nuit, travail sauvegardé) |
+| 4 · Presse-papiers, emoji, couleurs | Gemini | ✅ fusionnée (tube Wayland bloquant côté écriture pour éviter les captures tronquées, confinement des chemins d'images dans `clipboard/` : corrigés) |
 | 5 · Fichiers, shell, processus | Gemini | ✅ fusionnée (annuler une commande pouvait tuer plus tard un processus sans rapport ; Ctrl C ne marchait pas : corrigés) |
 | 6 · Désinstallation | Gemini | ✅ fusionnée (un paquet système partait en silence avec -y : remis dans le terminal comme la 2.1) |
 | 7 · Markdown et LaTeX | Gemini | ✅ fusionnée (𝔼, 𝒪 et emoji coupés en deux dans les formules : corrigé) |
-| 8 · Agent IA | Claude | en cours |
+| 8 · Agent IA | Claude → Gemini | reprise en cours (C++ et tests verts, finition QML) |
 | 9 · Grille d'apps | Gemini | ✅ fusionnée (balayage horizontal et « une page par geste » corrigés ; agrandissement de la fenêtre comme la 2.1 : à faire après la tâche 2) |
 | 10 · Réglages | Gemini | à faire |
 | 11 · Paquet, CI, install.sh | Claude | à faire |

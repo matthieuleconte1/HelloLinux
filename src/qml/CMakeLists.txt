@@ -26,4 +26,7 @@ qt_add_qml_module(hello_qml
     text/MarkdownView.qml
     features/OutputView.qml
     features/StatsView.qml
+    features/ClipboardView.qml
+    features/EmojiGrid.qml
+    features/ColorView.qml
 )

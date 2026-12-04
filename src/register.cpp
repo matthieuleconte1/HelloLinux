@@ -1,8 +1,11 @@
 #include "register.hpp"
 
+#include "features/clipboard/clipboard_mode.hpp"
+#include "features/colors/color_mode.hpp"
+#include "features/emoji/emoji_mode.hpp"
 #include "features/grid/apps_mode.hpp"
-#include "features/uninstall/uninstall_mode.hpp"
 #include "features/shell/register_shell.hpp"
+#include "features/uninstall/uninstall_mode.hpp"
 #include "search/register_search.hpp"
 #include "style/style_service.hpp"
 #include "text/markdown_view.hpp"
@@ -17,6 +20,9 @@ void registerAll(ApplicationContext& ctx) {
     registerStyle(ctx);
     registerText(ctx);
     registerShellFeatures(ctx);
+    registerClipboard(ctx);
+    registerEmoji(ctx);
+    registerColors(ctx);
 }
 
 } // namespace hello
