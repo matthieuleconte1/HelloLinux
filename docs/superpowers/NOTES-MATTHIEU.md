@@ -9,7 +9,7 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 |---|---|---|
 | 0 · Squelette | Claude | ✅ fusionnée (emoji perdus dans les JSON : corrigé) |
 | 1 · Recherche, frécence, apps | Gemini | ✅ fusionnée (apps fantômes, X-GNOME-FullName : corrigés) |
-| 2 · Système et mise à jour | Claude | reprise (coupée par le quota cette nuit, travail sauvegardé) |
+| 2 · Système et mise à jour | Claude | terminée, en relecture |
 | 3 · Design Pond | Claude | ✅ fusionnée (captures : carte, tuiles, icône d’action dans le champ, pilule ; licence OFL ajoutée) |
 | 4 · Presse-papiers, emoji, couleurs | Gemini | reprise (coupée par le quota cette nuit, travail sauvegardé) |
 | 5 · Fichiers, shell, processus | Gemini | ✅ fusionnée (annuler une commande pouvait tuer plus tard un processus sans rapport ; Ctrl C ne marchait pas : corrigés) |
@@ -36,3 +36,17 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 Vers 3 h 15, les quotas Claude et Gemini ont été épuisés : les tâches 2, 4 et 9 se sont arrêtées en route.
 Leur travail était sur le disque ; je l'ai commité en « WIP » dans leurs dossiers de travail au redémarrage
 (13 h 09), puis je les ai relancées à partir de là.
+
+## ⚠️ À vérifier : tes raccourcis KDE
+
+Le 4 décembre vers 13 h 24, pendant ses vérifications, l'agent de la tâche 2 a lancé un KWin imbriqué
+(un second compositeur à l'intérieur de ta session). Ce KWin a réécrit trois fichiers de ta vraie configuration :
+
+- `~/.config/kglobalshortcutsrc` ;
+- `~/.local/state/kglobalshortcutsstaterc` ;
+- `~/.config/kwinoutputconfig.json`, où il a ajouté des entrées d'écran `Virtual-0`. Elles sont sans effet sur ta
+  vraie session.
+
+L'entrée de Hello est intacte (`Alt+Space`). Je n'avais pas de sauvegarde d'avant, donc je ne peux pas comparer le
+reste. Regarde si un raccourci KDE te manque ; si tu as des instantanés Btrfs/snapper de `/home`, on peut les
+comparer. Je n'ai rien touché pendant que le compositeur tournait.
