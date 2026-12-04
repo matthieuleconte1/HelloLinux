@@ -1,10 +1,15 @@
 #include <QColor>
+#include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <array>
+#include <cmath>
 #include <memory>
 
 #include "core/settings.hpp"
+#include "style/desktop_motion.hpp"
+#include "style/motion.hpp"
 #include "style/style_service.hpp"
 
 using namespace hello;
@@ -19,6 +24,8 @@ class StyleServiceTest : public QObject {
     static QColor color(const QVariantMap& tokens, const char* key) {
         return tokens.value(key).value<QColor>();
     }
+
+    static int ms(const QVariantMap& tokens, const char* key) { return tokens.value(key).toInt(); }
 
 private slots:
     void init() {
@@ -94,6 +101,135 @@ private slots:
         settings.setValue("animations", false);
         QCOMPARE(style.tokens().value("textScale").toReal(), 1.2);
         QCOMPARE(style.tokens().value("animations").toBool(), false);
+    }
+
+    void typeScaleTokens() {
+        Settings settings(path());
+        StyleService style(settings);
+        const QVariantMap t = style.tokens();
+        const std::array<std::pair<const char*, double>, 11> sizes{{
+            {"microFontSize", 9.5},
+            {"captionFontSize", 11},
+            {"smallFontSize", 12},
+            {"tableFontSize", 12.5},
+            {"bodyFontSize", 13},
+            {"proseFontSize", 13.5},
+            {"rowFontSize", 14},
+            {"subtitleFontSize", 15},
+            {"headingFontSize", 16},
+            {"titleFontSize", 17},
+            {"displayFontSize", 22},
+        }};
+        for (const auto& [key, size] : sizes)
+            QCOMPARE(t.value(key).toReal(), size);
+        QCOMPARE(t.value("quoteBarRadius").toReal(), 1.0);
+        QCOMPARE(t.value("codeRadius").toReal(), 8.0);
+    }
+
+    // Ressorts et cascade du style « kde » de la 2.1 (styles.py:reveal_css, SELECTION_SPRINGS, ARRIVALS).
+    void motionTokensFollowThePythonDefaults() {
+        Settings settings(path());
+        StyleService style(settings);
+        const QVariantMap t = style.tokens();
+        QCOMPARE(t.value("animations").toBool(), true);
+        QCOMPARE(ms(t, "animationMs"), 150);
+        QCOMPARE(ms(t, "openMs"), qRound(motion::settling({0.38, 0.86}) * 1000));
+        QCOMPARE(t.value("openDistance").toReal(), -10.0);
+        QCOMPARE(ms(t, "arriveMs"), qRound(motion::settling({0.3, 0.88}) * 1000));
+        QCOMPARE(t.value("arriveDistance").toReal(), -4.0);
+        QCOMPARE(ms(t, "arriveFirstMs"), 40);
+        QCOMPARE(ms(t, "arriveStepMs"), 18);
+        QCOMPARE(t.value("arriveRows").toInt(), 14);
+        QCOMPARE(t.value("footerArriveOrder").toInt(), 6);
+        QCOMPARE(ms(t, "enterMs"), qRound(motion::settling({0.3, 0.9}) * 1000));
+        QCOMPARE(t.value("enterDistance").toReal(), 24.0);
+        QCOMPARE(ms(t, "launchMs"), 220);
+        QCOMPARE(ms(t, "closeMs"), 150);
+        QCOMPARE(ms(t, "hoverMs"), qRound(motion::settling({0.16, 0.85}) * 600));
+        QVERIFY(ms(t, "menuMs") > 0);
+        QVERIFY(t.value("menuDistance").toReal() > 0);
+        for (const char* key : {"openCurve", "arriveCurve", "enterCurve", "menuCurve"}) {
+            const QVariantList curve = t.value(key).toList();
+            QVERIFY2(!curve.isEmpty() && curve.size() % 6 == 0, key);
+            QCOMPARE(curve.last().toReal(), 1.0);
+        }
+        const motion::QtSpring fit = motion::toQt({0.3, 0.88});
+        QVERIFY(std::abs(t.value("fitSpring").toReal() - fit.spring) < 1e-9);
+        QVERIFY(std::abs(t.value("fitDamping").toReal() - fit.damping) < 1e-9);
+        for (const char* key : {"glideSpring", "glideDamping", "morphSpring", "morphDamping", "scrollSpring",
+                                "scrollDamping", "pageSpring", "pageDamping", "springEpsilon"})
+            QVERIFY2(t.value(key).toReal() > 0, key);
+    }
+
+    void speedDividesDurations() {
+        Settings settings(path());
+        StyleService style(settings);
+        QSignalSpy spy(&style, &StyleService::tokensChanged);
+        settings.setValue("animationSpeed", 2.0);
+        QCOMPARE(spy.count(), 1);
+        QVariantMap t = style.tokens();
+        QCOMPARE(ms(t, "animationMs"), 75);
+        QCOMPARE(ms(t, "arriveStepMs"), 9);
+        QCOMPARE(ms(t, "launchMs"), 110);
+        QCOMPARE(ms(t, "openMs"), qRound(motion::settling({0.19, 0.86}) * 1000));
+        QVERIFY(t.value("glideSpring").toReal() > motion::toQt({0.16, 0.85}).spring);
+        // Bornée à 0,5–2 comme settings.py:motion_speed.
+        settings.setValue("animationSpeed", 10.0);
+        QCOMPARE(ms(style.tokens(), "animationMs"), 75);
+        settings.setValue("animationSpeed", 0.1);
+        QCOMPARE(ms(style.tokens(), "animationMs"), 300);
+        settings.setValue("animationSpeed", "vite");
+        QCOMPARE(ms(style.tokens(), "animationMs"), 150);
+    }
+
+    void intensitySetsAmplitude() {
+        Settings settings(path());
+        StyleService style(settings);
+        settings.setValue("motionIntensity", "subtle");
+        QVariantMap t = style.tokens();
+        QVERIFY(std::abs(t.value("openDistance").toReal() + 4.5) < 1e-9);
+        QVERIFY(std::abs(t.value("enterDistance").toReal() - 24 * 0.45) < 1e-9);
+        const double subtleDamping = t.value("fitDamping").toReal();
+        settings.setValue("motionIntensity", "expressive");
+        t = style.tokens();
+        QVERIFY(std::abs(t.value("arriveDistance").toReal() + 4 * 1.6) < 1e-9);
+        QVERIFY(t.value("fitDamping").toReal() < subtleDamping);
+        settings.setValue("motionIntensity", "énorme");
+        QCOMPARE(style.tokens().value("enterDistance").toReal(), 24.0);
+    }
+
+    void animationsOffMeansImmediate() {
+        Settings settings(path());
+        settings.setValue("animations", false);
+        StyleService style(settings);
+        const QVariantMap t = style.tokens();
+        QCOMPARE(t.value("animations").toBool(), false);
+        for (const char* key : {"animationMs", "openMs", "closeMs", "launchMs", "arriveMs", "arriveFirstMs",
+                                "arriveStepMs", "enterMs", "menuMs", "hoverMs"})
+            QVERIFY2(ms(t, key) == 0, key);
+    }
+
+    void desktopFactorScalesAndCanDisable() {
+        QTemporaryDir dir;
+        const QString kdeglobals = dir.filePath("kdeglobals");
+        auto write = [&](const QByteArray& value) {
+            QFile file(kdeglobals);
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            file.write("[KDE]\nAnimationDurationFactor=" + value + "\n");
+        };
+        write("0.5");
+        DesktopMotion desktop(kdeglobals);
+        Settings settings(path());
+        StyleService style(settings, &desktop);
+        QCOMPARE(ms(style.tokens(), "animationMs"), 75);
+        QCOMPARE(style.tokens().value("animations").toBool(), true);
+
+        QSignalSpy spy(&style, &StyleService::tokensChanged);
+        write("0");
+        desktop.reload();
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(style.tokens().value("animations").toBool(), false);
+        QCOMPARE(ms(style.tokens(), "openMs"), 0);
     }
 
     void unrelatedSettingDoesNotNotify() {

@@ -190,6 +190,26 @@ private slots:
         QCOMPARE(modeSpy.count(), 2);
     }
 
+    // Profondeur de la pile, lue par l'interface pour le sens du changement d'écran.
+    void depthFollowsTheModeStack() {
+        Registries registries;
+        registries.addMode(new FakeMode);
+        LauncherModel model(registries);
+        QCOMPARE(model.depth(), 0);
+        int seen = -1;
+        connect(&model, &LauncherModel::modeChanged, this, [&] { seen = model.depth(); });
+        model.enter(QStringLiteral("fake"));
+        QCOMPARE(model.depth(), 1);
+        QCOMPARE(seen, 1);
+        QVERIFY(model.back());
+        QCOMPARE(model.depth(), 0);
+        QCOMPARE(seen, 0);
+        model.enter(QStringLiteral("fake"));
+        model.resetToRoot();
+        QCOMPARE(model.depth(), 0);
+        QCOMPARE(seen, 0);
+    }
+
     void enterUnknownModeIsIgnored() {
         Registries registries;
         LauncherModel model(registries);

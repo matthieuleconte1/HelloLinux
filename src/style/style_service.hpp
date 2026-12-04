@@ -7,6 +7,7 @@
 namespace hello {
 
 class ApplicationContext;
+class DesktopMotion;
 class Settings;
 
 // Jetons de l'apparence lus par Theme.qml (publié à QML sous le nom HelloStyle). En 3.0 un seul style,
@@ -18,7 +19,8 @@ class StyleService : public QObject {
     Q_PROPERTY(QVariantMap tokens READ tokens NOTIFY tokensChanged)
 
 public:
-    explicit StyleService(Settings& settings, QObject* parent = nullptr);
+    // `desktop` : réglage « réduire les animations » du bureau (absent : facteur 1).
+    explicit StyleService(Settings& settings, DesktopMotion* desktop = nullptr, QObject* parent = nullptr);
 
     QString style() const { return QStringLiteral("default"); }
     QVariantMap tokens() const { return m_tokens; }
@@ -28,8 +30,10 @@ signals:
 
 private:
     void rebuild();
+    void insertMotion();
 
     Settings& m_settings;
+    DesktopMotion* m_desktop;
     QString m_serifFamily;
     QString m_fontFamily;
     QVariantMap m_tokens;

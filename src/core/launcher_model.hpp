@@ -21,6 +21,8 @@ class LauncherModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(QString mode READ mode NOTIFY modeChanged)
+    // Nombre de modes sous le mode affiché (0 à la racine) : sens du changement d'écran.
+    Q_PROPERTY(int depth READ depth NOTIFY modeChanged)
     Q_PROPERTY(QString placeholder READ placeholder NOTIFY modeChanged)
     Q_PROPERTY(QString emptyText READ emptyText NOTIFY modeChanged)
     Q_PROPERTY(QUrl view READ view NOTIFY modeChanged)
@@ -61,6 +63,7 @@ public:
     QString query() const { return m_query; }
     void setQuery(const QString& query);
     QString mode() const;
+    int depth() const { return static_cast<int>(m_stack.size()); }
     QString placeholder() const;
     QString emptyText() const;
     QUrl view() const;
