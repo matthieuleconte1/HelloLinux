@@ -68,7 +68,8 @@ private slots:
         QDir().mkpath(m_dir.path() + "/config/hello");
         QFile settings(m_dir.path() + "/config/hello/settings.json");
         QVERIFY(settings.open(QIODevice::WriteOnly));
-        settings.write("{\n \"onboarded\": true\n}\n");
+        // Jamais de vraie requête vers GitHub depuis un test.
+        settings.write("{\n \"onboarded\": true,\n \"autoUpdateCheck\": false\n}\n");
     }
 
     void requestRoundTrip() {

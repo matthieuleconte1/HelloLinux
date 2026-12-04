@@ -28,7 +28,7 @@ namespace {
 
 struct SplitVersion {
     std::vector<int> numbers;
-    QStringList pre;
+    std::vector<QString> pre;
 };
 
 bool isDigits(QStringView s) {
@@ -47,9 +47,12 @@ SplitVersion split(QStringView v) {
         for (QStringView part : parts)
             out.numbers.emplace_back(isDigits(part) ? part.toInt() : 0);
     }
-    if (!pre.isEmpty())
-        for (QStringView part : pre.split(u'.'))
-            out.pre.append(part.toString());
+    if (!pre.isEmpty()) {
+        const auto parts = pre.split(u'.');
+        out.pre.reserve(parts.size());
+        for (QStringView part : parts)
+            out.pre.emplace_back(part.toString());
+    }
     return out;
 }
 
@@ -99,6 +102,24 @@ struct Download {
     std::shared_ptr<QTemporaryDir> work;
     std::unique_ptr<QFile> file;
     QElapsedTimer sinceReport;
+    qint64 written = 0;
+    qint64 maxBytes = 0;
+    // Une écriture incomplète (disque plein) ou une archive trop grosse : rien n'est extrait.
+    bool writeFailed = false;
+    bool tooLarge = false;
+
+    void append(const QByteArray& data) {
+        if (writeFailed || tooLarge || data.isEmpty()) return;
+        if (maxBytes > 0 && written + data.size() > maxBytes) {
+            tooLarge = true;
+            return;
+        }
+        if (file->write(data) != data.size()) {
+            writeFailed = true;
+            return;
+        }
+        written += data.size();
+    }
 };
 
 } // namespace
@@ -253,6 +274,8 @@ void Updater::check() {
             setState(State::Available);
             installWhenReady();
         } else {
+            // Plus rien de plus récent (préversions désactivées entre-temps…) : l'item obsolète disparaît.
+            m_pending.reset();
             setState(State::UpToDate);
         }
     });
@@ -299,6 +322,7 @@ void Updater::install() {
     auto download = std::make_shared<Download>();
     download->work = std::make_shared<QTemporaryDir>(m_config.appDir + QStringLiteral("/.update-XXXXXX"));
     download->file = std::make_unique<QFile>(download->work->filePath(assetName(release.version)));
+    download->maxBytes = m_config.maxArchiveBytes;
     if (!download->work->isValid() || !download->file->open(QIODevice::WriteOnly)) {
         setState(State::Failed, QStringLiteral("Impossible d'écrire dans %1.").arg(m_config.appDir));
         return;
@@ -309,8 +333,10 @@ void Updater::install() {
     request.setHeader(QNetworkRequest::UserAgentHeader, userAgent(m_config.currentVersion));
     request.setTransferTimeout(DOWNLOAD_TIMEOUT_MS);
     QNetworkReply* reply = m_network.get(request);
-    connect(reply, &QNetworkReply::readyRead, this,
-            [reply, download] { download->file->write(reply->readAll()); });
+    connect(reply, &QNetworkReply::readyRead, this, [reply, download] {
+        download->append(reply->readAll());
+        if (download->writeFailed || download->tooLarge) reply->abort();
+    });
     connect(reply, &QNetworkReply::downloadProgress, this, [this, download](qint64 done, qint64 total) {
         if (total <= 0 || download->sinceReport.elapsed() < PROGRESS_EVERY_MS) return;
         download->sinceReport.restart();
@@ -319,9 +345,23 @@ void Updater::install() {
     });
     connect(reply, &QNetworkReply::finished, this, [this, reply, download, release] {
         reply->deleteLater();
-        download->file->write(reply->readAll());
+        if (!download->writeFailed && !download->tooLarge && reply->isOpen())
+            download->append(reply->readAll());
+        if (!download->writeFailed && !download->tooLarge && !download->file->flush())
+            download->writeFailed = true;
         download->file->close();
+        if (download->tooLarge) {
+            download->work->remove();
+            setState(State::Failed, QStringLiteral("L'archive est trop volumineuse."));
+            return;
+        }
+        if (download->writeFailed) {
+            download->work->remove();
+            setState(State::Failed, QStringLiteral("Impossible d'écrire dans %1.").arg(m_config.appDir));
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
+            download->work->remove();
             setState(State::Failed, reply->errorString());
             return;
         }
@@ -428,12 +468,12 @@ int Updater::compare(QStringView a, QStringView b) {
         if (x != y) return x < y ? -1 : 1;
     }
     // Sans suffixe, c'est la version finale : elle passe devant ses préversions.
-    if (va.pre.isEmpty() || vb.pre.isEmpty()) {
-        if (va.pre.isEmpty() == vb.pre.isEmpty()) return 0;
-        return va.pre.isEmpty() ? 1 : -1;
+    if (va.pre.empty() || vb.pre.empty()) {
+        if (va.pre.empty() == vb.pre.empty()) return 0;
+        return va.pre.empty() ? 1 : -1;
     }
-    const qsizetype preCount = std::max(va.pre.size(), vb.pre.size());
-    for (qsizetype i = 0; i < preCount; ++i) {
+    const std::size_t preCount = std::max(va.pre.size(), vb.pre.size());
+    for (std::size_t i = 0; i < preCount; ++i) {
         if (i >= va.pre.size()) return -1;
         if (i >= vb.pre.size()) return 1;
         const QString& x = va.pre[i];

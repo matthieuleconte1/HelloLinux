@@ -286,6 +286,20 @@ private slots:
         QCOMPARE(item->subtitle, QStringLiteral("Tu as la 3.0.0-beta.1 · ↵ installe et relance Hello"));
     }
 
+    // Préversions désactivées après coup : la vérification suivante revient « à jour » et l'item
+    // obsolète disparaît au lieu de rester installable.
+    void upToDateClearsPending() {
+        m_settings->setValue("autoUpdateInstall", false);
+        publish({release("3.0.0-beta.2", m_github->url("/asset"), true)});
+        m_updater->check();
+        QTRY_COMPARE_WITH_TIMEOUT(m_updater->state(), Updater::State::Available, 10000);
+        m_settings->setValue("updatePrereleases", false);
+        m_updater->check();
+        QTRY_COMPARE_WITH_TIMEOUT(m_updater->state(), Updater::State::UpToDate, 10000);
+        QVERIFY(!m_updater->pending());
+        QVERIFY(!m_updater->updateItem());
+    }
+
     void networkErrorKeepsCurrent() {
         m_github->close();
         m_updater->check();
@@ -308,6 +322,28 @@ private slots:
         QVERIFY(item);
         QVERIFY(item->subtitle->startsWith(QStringLiteral("Échec : ")));
         QVERIFY(item->subtitle->endsWith(QStringLiteral(" · ↵ pour réessayer")));
+    }
+
+    // Une archive qui dépasse la limite configurée est refusée avant toute extraction.
+    void rejectsOversizedArchive() {
+        const QString v = "3.0.0-beta.2";
+        const QByteArray archive = makeArchive(v, {.initVersion = v});
+        QVERIFY(archive.size() > 64);
+        m_github->set("/asset", {200, archive});
+        publish({release(v, m_github->url("/asset"))});
+        UpdaterConfig cfg{QUrl(m_github->url("/releases")), dataDir() + "/app", dataDir() + "/updated.json",
+                          QString::fromLatin1(CURRENT), 64};
+        m_updater = std::make_unique<Updater>(*m_settings, cfg);
+        m_updater->setInstaller([this](const QString& folder, const Release&) {
+            m_installed = folder;
+            return true;
+        });
+        m_updater->check();
+        QTRY_COMPARE_WITH_TIMEOUT(m_updater->state(), Updater::State::Failed, 10000);
+        QVERIFY(!m_installed);
+        QVERIFY(!QFile::exists(dataDir() + "/app/" + v));
+        QCOMPARE(QDir(dataDir() + "/app").entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden),
+                 QStringList{});
     }
 
     void waitsUntilReady() {

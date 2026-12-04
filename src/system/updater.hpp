@@ -31,10 +31,13 @@ struct Release {
 };
 
 struct UpdaterConfig {
+    static constexpr qint64 DEFAULT_MAX_ARCHIVE_BYTES = 256LL * 1024 * 1024;
+
     QUrl releasesUrl;
     QString appDir;
     QString markerPath;
     QString currentVersion;
+    qint64 maxArchiveBytes = DEFAULT_MAX_ARCHIVE_BYTES;
 };
 
 // Mises à jour depuis les releases GitHub (hello/updater.py) : vérification toutes les 6 h, téléchargement de

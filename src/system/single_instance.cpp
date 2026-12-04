@@ -137,9 +137,15 @@ SingleInstance::Claim SingleInstance::claim(QDBusConnection bus, const QStringLi
         return {Outcome::Forwarded, reply.arguments().value(0).toInt()};
     }
 
+    // Le propriétaire est parti entre-temps : le nom est libre.
+    const QDBusError::ErrorType error = QDBusError(reply).type();
+    if (error == QDBusError::ServiceUnknown && takeName(bus)) {
+        m_bus = bus;
+        return {Outcome::Primary};
+    }
     // Une instance figée (pas de réponse) est laissée en paix ; seule celle qui répond sans Cli est
     // remplacée.
-    const bool withoutCli = std::ranges::contains(WITHOUT_CLI, QDBusError(reply).type());
+    const bool withoutCli = std::ranges::contains(WITHOUT_CLI, error);
     if (withoutCli && replaceStaleOwner(bus)) {
         m_bus = bus;
         return {Outcome::Primary};
