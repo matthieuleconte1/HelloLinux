@@ -13,7 +13,7 @@ Item {
     readonly property real topMargin: Theme.spacing
     readonly property real bottomMargin: Theme.spacing * 0.6
     readonly property real dotsHeight: AppsGrid.pageCount > 1 ? Theme.spacing * 2.2 : 0
-    readonly property real maxHeight: Theme.panelHeight - Theme.fieldHeight - Theme.footerHeight
+    readonly property real maxHeight: AppsGrid.targetHeight - Theme.fieldHeight - Theme.footerHeight
     readonly property real tileWidth: Math.max(0, (width - 2 * Theme.padding - (columns - 1) * Theme.spacing) / columns)
     readonly property real tileHeight: Math.max(
         0,

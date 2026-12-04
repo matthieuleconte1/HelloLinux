@@ -27,6 +27,8 @@ class AppsMode : public Mode {
     Q_PROPERTY(int columns READ columns NOTIFY layoutChanged)
     Q_PROPERTY(int rows READ rows NOTIFY layoutChanged)
     Q_PROPERTY(int appsPerPage READ appsPerPage NOTIFY layoutChanged)
+    Q_PROPERTY(int targetWidth READ targetWidth NOTIFY layoutChanged)
+    Q_PROPERTY(int targetHeight READ targetHeight NOTIFY layoutChanged)
     Q_PROPERTY(int itemCount READ itemCount NOTIFY stateChanged)
     Q_PROPERTY(int pageCount READ pageCount NOTIFY stateChanged)
     Q_PROPERTY(int currentPage READ currentPage NOTIFY stateChanged)
@@ -39,6 +41,7 @@ public:
     Q_INVOKABLE void moveVertical(int delta);
     Q_INVOKABLE void activateAt(int index);
     Q_INVOKABLE bool handleWheel(double dx, double dy, bool isPixel);
+    Q_INVOKABLE void setScreenSize(int width, int height);
 
 signals:
     void layoutChanged();
@@ -49,8 +52,9 @@ public:
     AppsMode(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher,
              DesktopActions& desktop, QObject* parent = nullptr);
 
-    // Valeurs de settings.py (PANEL_SIZES / grid_columns) et ui.py (_app_grid).
+    // Valeurs de settings.py (PANEL_SIZES / grid_columns) et ui.py (target_size / _app_grid).
     static QSize panelDimensions(const QString& panelSize);
+    static QSize expandedPanelSize(const QSize& base, const QSize& screenSize);
     static int gridColumns(const QString& panelSize);
     static QSize gridDimensions(int width, int height);
 
@@ -68,6 +72,8 @@ public:
     int columns() const { return m_columns; }
     int rows() const { return m_rows; }
     int appsPerPage() const { return m_columns * m_rows; }
+    int targetWidth() const { return m_targetWidth; }
+    int targetHeight() const { return m_targetHeight; }
     int itemCount() const;
     int pageCount() const;
     int currentPage() const;
@@ -88,6 +94,9 @@ private:
 
     int m_columns = 5;
     int m_rows = 3;
+    int m_targetWidth = 760;
+    int m_targetHeight = 480;
+    QSize m_screenSize;
     QVariantList m_pages;
     QElapsedTimer m_wheelClock;
     double m_wheelAccum = 0.0;

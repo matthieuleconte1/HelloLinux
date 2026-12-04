@@ -9,13 +9,27 @@ Window {
     id: window
 
     readonly property bool layered: WindowController.layerShell
+    readonly property bool appsMode: Launcher.mode === "apps"
     readonly property real margin: Theme.shadowMargin
+    readonly property real targetPanelWidth: appsMode ? AppsGrid.targetWidth : Theme.panelWidth
+    readonly property real targetPanelHeight: appsMode ? AppsGrid.targetHeight : Theme.panelHeight
+    readonly property int screenWidth: Screen.width
+    readonly property int screenHeight: Screen.height
     property real offset: Theme.slide
+
+    function syncScreenSize() {
+        if (screenWidth > 0 && screenHeight > 0)
+            AppsGrid.setScreenSize(screenWidth, screenHeight)
+    }
+
+    Component.onCompleted: syncScreenSize()
+    onScreenWidthChanged: syncScreenSize()
+    onScreenHeightChanged: syncScreenSize()
 
     // Avec layer-shell, la taille vient du compositeur (ancrée aux quatre bords).
     Binding on width {
         when: !window.layered
-        value: Theme.panelWidth + 2 * window.margin
+        value: panel.width + 2 * window.margin
     }
     Binding on height {
         when: !window.layered
@@ -44,16 +58,24 @@ Window {
         objectName: "panel"
 
         readonly property real restY: !window.layered ? window.margin
-            : WindowController.position === "center"
+            : (WindowController.position === "center" || window.appsMode)
                 ? Math.max(Theme.panelMinTop, Math.round((window.height - height) / 2))
                 : Math.max(Theme.panelMinTop, Math.round(window.height * Theme.panelUpperFraction))
 
-        width: Theme.panelWidth
+        maxPanelHeight: window.targetPanelHeight
+        width: window.targetPanelWidth
         height: implicitHeight
         x: window.layered ? Math.round((window.width - width) / 2) : window.margin
         y: restY + window.offset
         opacity: 0
         onCloseRequested: WindowController.hide(false)
+
+        Behavior on width {
+            NumberAnimation {
+                duration: Theme.animationMs
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 
     Binding {

@@ -458,6 +458,52 @@ private slots:
         QCOMPARE(mode->handleWheelAt(0.0, 120.0, false, 5250), true);
         QCOMPARE(mode->currentPage(), 1);
     }
+
+    void expandedPanelSizeMatchesPythonAndRecomputesGrid() {
+        // Parité hello/ui.py:target_size (72 % largeur max 1180, 78 % hauteur max 800, plancher = base).
+        const QSize base(760, 480);
+        QCOMPARE(AppsMode::expandedPanelSize(base, QSize(1920, 1080)), QSize(1180, 800));
+        QCOMPARE(AppsMode::expandedPanelSize(base, QSize(2560, 1440)), QSize(1180, 800));
+        QCOMPARE(AppsMode::expandedPanelSize(base, QSize(1440, 900)), QSize(1036, 702));
+        QCOMPARE(AppsMode::expandedPanelSize(base, QSize(800, 600)), QSize(760, 480));
+
+        QTemporaryDir tmp;
+        const QDir dataDir(tmp.filePath(QStringLiteral("xdg")));
+        const QDir appsDir(dataDir.filePath(QStringLiteral("applications")));
+        QVERIFY(appsDir.mkpath(QStringLiteral(".")));
+        for (int i = 1; i <= 40; ++i) {
+            const QString num = QStringLiteral("%1").arg(i, 2, 10, QLatin1Char('0'));
+            writeDesktopApp(appsDir, QStringLiteral("app-%1.desktop").arg(num),
+                            QStringLiteral("App %1").arg(num));
+        }
+
+        ScopedEnv xdgCfg("XDG_CONFIG_HOME", tmp.filePath(QStringLiteral("cfg")).toUtf8());
+        ScopedEnv xdgData("XDG_DATA_HOME", tmp.filePath(QStringLiteral("data")).toUtf8());
+        ScopedEnv xdgDirs("XDG_DATA_DIRS", dataDir.absolutePath().toUtf8());
+        ScopedEnv desktop("XDG_CURRENT_DESKTOP", "KDE");
+
+        ApplicationContext ctx;
+        registerDesktop(ctx);
+        registerSearch(ctx);
+        registerAppsGrid(ctx);
+
+        auto* mode = qobject_cast<AppsMode*>(ctx.registries().mode(QStringLiteral("apps")));
+        QVERIFY(mode != nullptr);
+        ctx.launcher().enter(QStringLiteral("apps"));
+        QCOMPARE(mode->appsPerPage(), 15);
+        QCOMPARE(mode->pageCount(), 3);
+
+        // Sur un écran 1920×1080, la fenêtre passe à 1180×800 → 8 × 4 = 32 apps/page (2 pages pour 40 apps).
+        mode->setScreenSize(1920, 1080);
+        QCOMPARE(mode->targetWidth(), 1180);
+        QCOMPARE(mode->targetHeight(), 800);
+        QCOMPARE(mode->columns(), 8);
+        QCOMPARE(mode->rows(), 4);
+        QCOMPARE(mode->appsPerPage(), 32);
+        QCOMPARE(mode->pageCount(), 2);
+        QCOMPARE(mode->pages().at(0).toList().size(), 32);
+        QCOMPARE(mode->pages().at(1).toList().size(), 8);
+    }
 };
 
 QTEST_MAIN(AppsGridTest)

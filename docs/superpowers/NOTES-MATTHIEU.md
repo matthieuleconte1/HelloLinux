@@ -16,7 +16,7 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 | 6 · Désinstallation | Gemini | ✅ fusionnée (un paquet système partait en silence avec -y : remis dans le terminal comme la 2.1) |
 | 7 · Markdown et LaTeX | Gemini | ✅ fusionnée (𝔼, 𝒪 et emoji coupés en deux dans les formules : corrigé) |
 | 8 · Agent IA | Claude → Gemini | reprise en cours (C++ et tests verts, finition QML) |
-| 9 · Grille d'apps | Gemini | ✅ fusionnée (balayage horizontal et « une page par geste » corrigés ; agrandissement de la fenêtre comme la 2.1 : à faire après la tâche 2) |
+| 9 · Grille d'apps | Gemini | ✅ fusionnée (balayage horizontal, « une page par geste » et agrandissement de la fenêtre 72 % × 78 % jusqu'à 1180×800 comme la 2.1 : terminés) |
 | 10 · Réglages | Gemini | à faire |
 | 11 · Paquet, CI, install.sh | Claude | à faire |
 | 12 · Parité et bêta | toi + Claude | à faire |

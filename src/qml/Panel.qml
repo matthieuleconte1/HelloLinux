@@ -9,8 +9,9 @@ Item {
     signal closeRequested()
 
     property bool actionsOpen: false
+    property real maxPanelHeight: Theme.panelHeight
 
-    readonly property real maxContentHeight: Theme.panelHeight - Theme.fieldHeight - Theme.footerHeight
+    readonly property real maxContentHeight: maxPanelHeight - Theme.fieldHeight - Theme.footerHeight
     readonly property real contentHeight: results.item ? Math.min(results.item.implicitHeight, maxContentHeight) : 0
     readonly property real baseHeight: field.implicitHeight + contentHeight + message.height + footer.implicitHeight
     readonly property real menuHeight: field.implicitHeight + menu.implicitHeight + Theme.spacing * 2

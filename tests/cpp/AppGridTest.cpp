@@ -123,6 +123,25 @@ private slots:
         QTRY_COMPARE(m_mode->currentPage(), 1);
     }
 
+    void panelExpandsInAppsModeAndRestoresOnBack() {
+        QQuickItem* panel = findItem(m_window->contentItem(), QStringLiteral("panel"));
+        QVERIFY(panel != nullptr);
+
+        m_ctx->launcher().resetToRoot();
+        const qreal rootWidth = panel->width();
+        QVERIFY(rootWidth > 0 && rootWidth < 1180);
+
+        m_mode->setScreenSize(1920, 1080);
+        m_ctx->launcher().enter(QStringLiteral("apps"));
+        QCOMPARE(m_mode->appsPerPage(), 32);
+        QCOMPARE(m_mode->pageCount(), 2);
+        QTRY_COMPARE(panel->width(), 1180.0);
+
+        m_ctx->launcher().resetToRoot();
+        QTRY_COMPARE(panel->width(), rootWidth);
+        m_mode->setScreenSize(0, 0);
+    }
+
     void cleanupTestCase() {
         m_ctx.reset();
         QCOMPARE(m_warnings, QStringList());

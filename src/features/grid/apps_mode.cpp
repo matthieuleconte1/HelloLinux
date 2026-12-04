@@ -36,7 +36,11 @@ constexpr auto PANEL_SPECS = std::to_array<PanelSpec>({
     {"large", 880, 560, 13},
 });
 
-// Constantes de hello/ui.py:_app_grid.
+// Constantes de hello/ui.py (target_size et _app_grid).
+constexpr double APPS_WIDTH_FRACTION = 0.72;
+constexpr double APPS_HEIGHT_FRACTION = 0.78;
+constexpr int APPS_MAX_WIDTH = 1180;
+constexpr int APPS_MAX_HEIGHT = 800;
 constexpr int GRID_HORIZONTAL_MARGIN = 36;
 constexpr int GRID_CELL_WIDTH = 128;
 constexpr int GRID_MIN_COLUMNS = 5;
@@ -84,6 +88,16 @@ QSize AppsMode::panelDimensions(const QString& panelSize) {
     return {spec.width, spec.height};
 }
 
+QSize AppsMode::expandedPanelSize(const QSize& base, const QSize& screenSize) {
+    if (!screenSize.isValid() || screenSize.width() <= 0 || screenSize.height() <= 0) return base;
+    const int width = std::min(
+        std::max(static_cast<int>(screenSize.width() * APPS_WIDTH_FRACTION), base.width()), APPS_MAX_WIDTH);
+    const int height =
+        std::min(std::max(static_cast<int>(screenSize.height() * APPS_HEIGHT_FRACTION), base.height()),
+                 APPS_MAX_HEIGHT);
+    return {width, height};
+}
+
 int AppsMode::gridColumns(const QString& panelSize) {
     return findPanelSpec(panelSize).gridColumns;
 }
@@ -99,6 +113,13 @@ QSize AppsMode::gridDimensions(int width, int height) {
 void AppsMode::setViewportSize(int width, int height) {
     const QSize dims = gridDimensions(width, height);
     applyGridDimensions(dims.width(), dims.height());
+}
+
+void AppsMode::setScreenSize(int width, int height) {
+    const QSize next = (width > 0 && height > 0) ? QSize(width, height) : QSize();
+    if (next == m_screenSize) return;
+    m_screenSize = next;
+    updateLayoutFromSettings();
 }
 
 QUrl AppsMode::view() const {
@@ -232,9 +253,20 @@ void AppsMode::resetWheelState() {
 }
 
 void AppsMode::updateLayoutFromSettings() {
-    const QSize panel = panelDimensions(m_settings.value(QStringLiteral("panelSize")).toString());
-    const QSize dims = gridDimensions(panel.width(), panel.height());
-    applyGridDimensions(dims.width(), dims.height());
+    const QSize base = panelDimensions(m_settings.value(QStringLiteral("panelSize")).toString());
+    const QSize target = m_screenSize.isValid() ? expandedPanelSize(base, m_screenSize) : base;
+    const bool sizeChanged = target.width() != m_targetWidth || target.height() != m_targetHeight;
+    m_targetWidth = target.width();
+    m_targetHeight = target.height();
+
+    const QSize dims = gridDimensions(target.width(), target.height());
+    const bool gridChanged = dims.width() != m_columns || dims.height() != m_rows;
+    m_columns = dims.width();
+    m_rows = dims.height();
+    if (sizeChanged || gridChanged) {
+        emit layoutChanged();
+        if (gridChanged) rebuildPages();
+    }
 }
 
 void AppsMode::applyGridDimensions(int columns, int rows) {
