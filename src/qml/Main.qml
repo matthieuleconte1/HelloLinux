@@ -35,7 +35,7 @@ Window {
     }
     Binding on height {
         when: !window.layered
-        value: panel.implicitHeight + 2 * window.margin
+        value: panel.height + 2 * window.margin
     }
     visible: false
     color: "transparent"
@@ -172,7 +172,10 @@ Window {
                 panel.opacity = 1
                 window.offset = 0
             }
-            Qt.callLater(() => window.fitting = true)
+            Qt.callLater(() => {
+                if (panel.opened)
+                    window.fitting = true
+            })
         }
         function onHiding(tint) {
             showAnimation.stop()

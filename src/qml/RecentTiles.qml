@@ -97,25 +97,30 @@ Item {
                 width: tiles.tileWidth
                 height: Theme.tileHeight
 
-                AppTile {
-                    id: tile
+                Item {
+                    id: tileBody
                     width: slot.width
                     height: slot.height
-                    title: slot.title
-                    iconKind: slot.iconKind
-                    iconName: slot.iconName
-                    glyph: slot.glyph
-                    selected: Launcher.selected === slot.index
-                    glided: true
-                    onClicked: {
-                        Launcher.selected = slot.index
-                        Launcher.activate("primary")
+
+                    AppTile {
+                        id: tile
+                        anchors.fill: parent
+                        title: slot.title
+                        iconKind: slot.iconKind
+                        iconName: slot.iconName
+                        glyph: slot.glyph
+                        selected: Launcher.selected === slot.index
+                        glided: true
+                        onClicked: {
+                            Launcher.selected = slot.index
+                            Launcher.activate("primary")
+                        }
                     }
                 }
 
                 Arrival {
                     id: tileArrival
-                    target: tile
+                    target: tileBody
                 }
             }
         }

@@ -6,6 +6,7 @@
 #include <QDBusPendingReply>
 #include <QFile>
 #include <QFileInfo>
+#include <cmath>
 #include <optional>
 #include <utility>
 
@@ -44,7 +45,7 @@ std::optional<double> readKdeFactor(const QString& path) {
         if (equals < 0 || line.left(equals).trimmed() != "AnimationDurationFactor") continue;
         bool ok = false;
         const double value = line.mid(equals + 1).trimmed().toDouble(&ok);
-        factor = ok && value >= 0 ? std::optional(value) : std::nullopt;
+        factor = ok && std::isfinite(value) && value >= 0 ? std::optional(value) : std::nullopt;
     }
     return factor;
 }
@@ -60,8 +61,8 @@ DesktopMotion::DesktopMotion(QString kdeglobals, QObject* parent)
 }
 
 double DesktopMotion::factor() const {
-    if (m_hasKdeFactor) return m_kdeFactor;
-    return m_portalEnabled ? 1.0 : 0.0;
+    if (!m_portalEnabled) return 0.0;
+    return m_hasKdeFactor ? m_kdeFactor : 1.0;
 }
 
 void DesktopMotion::reload() {

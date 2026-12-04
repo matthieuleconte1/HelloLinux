@@ -294,6 +294,7 @@ Item {
             width: parent.width
             height: parent.height
             visible: panel.actionsOpen || menuClosing.running
+            enabled: panel.actionsOpen
             onTriggered: kind => {
                 panel.actionsOpen = false
                 Launcher.activate(kind)
@@ -320,6 +321,7 @@ Item {
     onActionsOpenChanged: {
         if (actionsOpen) {
             menuClosing.stop()
+            menu.resetSelection()
             menuArrival.play(0)
         } else {
             menuArrival.stop()

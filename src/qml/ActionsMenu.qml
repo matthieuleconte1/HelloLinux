@@ -22,14 +22,13 @@ Rectangle {
             triggered(actions[current].kind)
     }
 
-    onVisibleChanged: {
+    function resetSelection() {
         current = 0
         menuGlide.jump()
     }
-    onActionsChanged: {
-        current = 0
-        menuGlide.jump()
-    }
+
+    onVisibleChanged: resetSelection()
+    onActionsChanged: resetSelection()
 
     implicitWidth: Theme.panelWidth * 0.42
     implicitHeight: column.implicitHeight + Theme.spacing

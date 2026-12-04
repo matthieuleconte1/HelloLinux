@@ -47,6 +47,10 @@ private slots:
         QCOMPARE(DesktopMotion(path).factor(), 1.0);
         write(path, "[KDE]\nAnimationDurationFactor=-2\n");
         QCOMPARE(DesktopMotion(path).factor(), 1.0);
+        write(path, "[KDE]\nAnimationDurationFactor=inf\n");
+        QCOMPARE(DesktopMotion(path).factor(), 1.0);
+        write(path, "[KDE]\nAnimationDurationFactor=nan\n");
+        QCOMPARE(DesktopMotion(path).factor(), 1.0);
     }
 
     void reloadNotifiesOnChange() {
