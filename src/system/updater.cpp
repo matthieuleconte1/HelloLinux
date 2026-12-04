@@ -136,9 +136,13 @@ Updater::Updater(Settings& settings, UpdaterConfig config, QObject* parent)
 Updater::~Updater() = default;
 
 UpdaterConfig Updater::defaultConfig() {
+    // HELLO_UPDATE_RELEASES_URL : API des releases de remplacement, pour l'essai de migration local.
+    const QString override = qEnvironmentVariable("HELLO_UPDATE_RELEASES_URL");
     return UpdaterConfig{
-        .releasesUrl = QUrl(QStringLiteral("https://api.github.com/repos/%1/releases?per_page=15")
-                                .arg(QString::fromLatin1(REPO))),
+        .releasesUrl = override.isEmpty()
+                           ? QUrl(QStringLiteral("https://api.github.com/repos/%1/releases?per_page=15")
+                                      .arg(QString::fromLatin1(REPO)))
+                           : QUrl(override),
         .appDir = Paths::dataDir() + QStringLiteral("/app"),
         .markerPath = Paths::dataDir() + QStringLiteral("/updated.json"),
         .currentVersion = QStringLiteral(HELLO_VERSION),

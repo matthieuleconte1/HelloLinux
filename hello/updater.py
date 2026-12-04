@@ -20,6 +20,9 @@ from . import __version__, desktop
 from .settings import DATA_DIR, settings
 
 REPO = "matthieuleconte1/HelloLinux"
+# API des releases ; HELLO_UPDATE_RELEASES_URL la remplace pour l'essai de migration local (scripts/test-migration.sh).
+RELEASES_URL = (os.environ.get("HELLO_UPDATE_RELEASES_URL")
+                or f"https://api.github.com/repos/{REPO}/releases?per_page=15")
 APP_DIR = os.path.join(DATA_DIR, "app")
 # Laissé par la version qui s'installe, lu au démarrage de la nouvelle : elle prévient qu'elle est arrivée.
 MARKER = os.path.join(DATA_DIR, "updated.json")
@@ -117,7 +120,7 @@ class Updater:
         prereleases = settings.updatePrereleases
 
         def work():
-            request = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases?per_page=15",
+            request = urllib.request.Request(RELEASES_URL,
                                              headers={"Accept": "application/vnd.github+json",
                                                       "User-Agent": f"Hello/{__version__}"})
             try:

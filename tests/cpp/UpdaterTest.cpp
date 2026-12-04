@@ -184,6 +184,16 @@ private slots:
         m_github.reset();
     }
 
+    // Essai de migration local (scripts/test-migration.sh) : l'API des releases peut être remplacée.
+    void defaultConfigReleasesUrlOverride() {
+        qunsetenv("HELLO_UPDATE_RELEASES_URL");
+        QCOMPARE(Updater::defaultConfig().releasesUrl,
+                 QUrl("https://api.github.com/repos/matthieuleconte1/HelloLinux/releases?per_page=15"));
+        qputenv("HELLO_UPDATE_RELEASES_URL", "http://127.0.0.1:8765/releases");
+        QCOMPARE(Updater::defaultConfig().releasesUrl, QUrl("http://127.0.0.1:8765/releases"));
+        qunsetenv("HELLO_UPDATE_RELEASES_URL");
+    }
+
     void stagesValidArchive() {
         const QString v = "3.0.0-beta.2";
         m_github->set("/asset", {200, makeArchive(v, {.initVersion = v})});

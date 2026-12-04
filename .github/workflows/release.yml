@@ -1,0 +1,199 @@
+# Hello 3.x : compile sur une base ancienne (Ubuntu 22.04, glibc 2.35) avec Qt embarquée, teste, empaquette
+# Hello-linux-<version>.tar.gz et le démarre dans Ubuntu 22.04 et 24.04.
+# Sur un push de branche ou une PR : l'archive n'est qu'un artefact de CI, rien n'est publié.
+# Sur un tag v<version> (égal au fichier VERSION) : la release GitHub est créée avec l'archive, en préversion si
+# la version porte un suffixe (3.0.0-beta.1).
+name: Paquet Linux
+
+on:
+  push:
+    branches: [cpp]
+    tags: ['v*']
+  pull_request:
+    branches: [cpp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.10.1'
+  ECM_VERSION: 'v6.22.0'
+  LAYER_SHELL_QT_VERSION: 'v6.6.0'
+  WAYLAND_PROTOCOLS_VERSION: '1.45'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: echo "version=$(head -n1 VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Paquets de compilation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build patchelf file python3-pip \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libfontconfig1-dev libfreetype6-dev libdbus-1-dev libglib2.0-dev libssl-dev \
+            libx11-xcb-dev libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 dbus
+          pip install --user meson
+
+      - name: Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Vérifier les modules Qt nécessaires
+        run: |
+          ls "$QT_ROOT_DIR"/plugins/platforms/libqwayland*.so
+          ls "$QT_ROOT_DIR"/lib/libQt6WaylandClient.so.6 "$QT_ROOT_DIR"/lib/libQt6Svg.so.6
+          ls -d "$QT_ROOT_DIR"/qml/QtQuick/Effects "$QT_ROOT_DIR"/qml/QtQuick/Layouts
+
+      - name: Cache LayerShellQt
+        id: kde-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/kde
+          key: kde-${{ runner.os }}-qt${{ env.QT_VERSION }}-ecm${{ env.ECM_VERSION }}-lsq${{ env.LAYER_SHELL_QT_VERSION }}-wp${{ env.WAYLAND_PROTOCOLS_VERSION }}
+
+      # Avant GCC 13 : LayerShellQt est compilée avec le GCC 12 d'Ubuntu 22.04, sa libstdc++ suffit.
+      - name: wayland-protocols, ECM et LayerShellQt depuis les sources
+        if: steps.kde-cache.outputs.cache-hit != 'true'
+        env:
+          KDE: ${{ runner.temp }}/kde
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          src="$RUNNER_TEMP/src"; mkdir -p "$src"; cd "$src"
+          git clone --depth 1 --branch "$WAYLAND_PROTOCOLS_VERSION" https://gitlab.freedesktop.org/wayland/wayland-protocols.git
+          ~/.local/bin/meson setup wayland-protocols/build wayland-protocols --prefix="$KDE" -Dtests=false
+          ninja -C wayland-protocols/build install
+          git clone --depth 1 --branch "$ECM_VERSION" https://invent.kde.org/frameworks/extra-cmake-modules.git ecm
+          cmake -S ecm -B ecm/build -G Ninja -DCMAKE_INSTALL_PREFIX="$KDE" -DBUILD_TESTING=OFF -DBUILD_DOC=OFF
+          cmake --build ecm/build && cmake --install ecm/build
+          git clone --depth 1 --branch "$LAYER_SHELL_QT_VERSION" https://invent.kde.org/plasma/layer-shell-qt.git
+          cmake -S layer-shell-qt -B layer-shell-qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR;$KDE" -DCMAKE_INSTALL_PREFIX="$KDE" \
+            -DKDE_INSTALL_LIBDIR=lib -DKDE_INSTALL_PLUGINDIR=plugins -DKDE_INSTALL_QTPLUGINDIR=plugins \
+            -DKDE_INSTALL_QMLDIR=qml -DLAYER_SHELL_QT_DECLARATIVE=OFF -DBUILD_TESTING=OFF
+          cmake --build layer-shell-qt/build && cmake --install layer-shell-qt/build
+
+      # LayerShellQt rejoint la Qt embarquée : bundle.sh y trouve sa bibliothèque et son plugin.
+      - name: Installer LayerShellQt dans la Qt
+        env:
+          KDE: ${{ runner.temp }}/kde
+        run: |
+          cp -a "$KDE"/lib/libLayerShellQt* "$QT_ROOT_DIR/lib/"
+          mkdir -p "$QT_ROOT_DIR/plugins/wayland-shell-integration"
+          find "$KDE" -name 'liblayer-shell.so' -exec cp -a {} "$QT_ROOT_DIR/plugins/wayland-shell-integration/" \;
+          ls "$QT_ROOT_DIR/plugins/wayland-shell-integration"
+          echo "CMAKE_PREFIX_PATH=$QT_ROOT_DIR:$KDE" >> "$GITHUB_ENV"
+
+      # Le code demande C++23 (std::expected, std::ranges::contains…) : GCC 13. Sa libstdc++ est liée en
+      # statique pour que le binaire tourne avec celle d'Ubuntu 22.04.
+      - name: GCC 13
+        run: |
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-13
+
+      - name: Compiler
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc-13 -DCMAKE_CXX_COMPILER=g++-13 \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
+            -DHELLO_LAYER_SHELL=ON -DHELLO_KWINDOWSYSTEM=OFF
+          cmake --build build
+
+      - name: Tests
+        run: dbus-run-session -- ctest --test-dir build --output-on-failure
+
+      - name: Selftest
+        run: QT_QPA_PLATFORM=offscreen dbus-run-session -- ./build/hello --selftest
+
+      - name: Archive
+        run: QMAKE="$QT_ROOT_DIR/bin/qmake" packaging/bundle.sh --build-dir build --no-build --out dist
+
+      - name: glibc et libstdc++ d'Ubuntu 22.04 au plus
+        run: packaging/check-abi.sh "dist/stage/Hello-linux-${{ steps.version.outputs.version }}"
+
+      - name: Aucun lien symbolique ni fichier spécial dans l'archive
+        run: |
+          if tar -tvzf "dist/Hello-linux-${{ steps.version.outputs.version }}.tar.gz" | grep -v '^[-d]'; then
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hello-linux-${{ steps.version.outputs.version }}
+          path: dist/Hello-linux-${{ steps.version.outputs.version }}.tar.gz
+          if-no-files-found: error
+
+  # L'archive démarre telle quelle sur une installation de bureau Ubuntu, sans Qt du système.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04']
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hello-linux-${{ needs.build.outputs.version }}
+      - name: --selftest dans ${{ matrix.image }}
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          docker run --rm -e VERSION -v "$PWD:/w:ro" "${{ matrix.image }}" bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            glib=libglib2.0-0t64; apt-cache show "$glib" >/dev/null 2>&1 || glib=libglib2.0-0
+            apt-get install -y -qq --no-install-recommends "$glib" dbus libgl1 libegl1 libopengl0 \
+              libfontconfig1 libfreetype6 fonts-dejavu-core libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3 \
+              libwayland-client0 libwayland-cursor0 libwayland-egl1 libx11-6 libx11-xcb1 libxcb1 \
+              libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+              libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 >/dev/null
+            cd /tmp && tar -xzf "/w/Hello-linux-$VERSION.tar.gz"
+            app="/tmp/Hello-linux-$VERSION"
+            if ldd "$app/bin/hello" "$app"/plugins/platforms/*.so | grep "not found"; then exit 1; fi
+            ldd "$app/bin/hello" | grep -E "Qt6|icu|LayerShell"
+            mkdir -p /tmp/home
+            HOME=/tmp/home QT_QPA_PLATFORM=offscreen dbus-run-session -- "$app/bin/hello" --selftest
+            echo "✓ selftest dans $(. /etc/os-release; echo "$PRETTY_NAME")"
+          '
+
+  # Seulement sur un tag v<version> : jamais sur un simple push.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hello-linux-${{ needs.build.outputs.version }}
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$TAG" != "v$VERSION" ]]; then
+            echo "Le tag $TAG ne correspond pas au fichier VERSION ($VERSION)" >&2
+            exit 1
+          fi
+          # Une version avec suffixe (3.0.0-beta.1) part en préversion : seuls les Hello qui les acceptent la reçoivent.
+          pre=()
+          [[ "$VERSION" == *-* ]] && pre=(--prerelease)
+          gh release create "$TAG" "Hello-linux-$VERSION.tar.gz" --repo "$GITHUB_REPOSITORY" \
+            --title "Hello pour Linux $VERSION" --generate-notes "${pre[@]}"
