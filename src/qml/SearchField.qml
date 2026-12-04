@@ -113,8 +113,15 @@ Item {
             width: Theme.glyphSize * 1.1
             height: width
             sourceSize: Qt.size(width * 2, height * 2)
-            opacity: attachMouse.containsMouse ? 0.95 : 0.45
+            opacity: attachMouse.pressed ? 0.65 : (attachMouse.containsMouse ? 0.95 : 0.45)
             source: Theme.glyphSource("hello-attach-symbolic")
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.hoverMs
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             MouseArea {
                 id: attachMouse
@@ -131,8 +138,15 @@ Item {
             width: Theme.glyphSize * 1.1
             height: width
             sourceSize: Qt.size(width * 2, height * 2)
-            opacity: captureMouse.containsMouse ? 0.95 : 0.45
+            opacity: captureMouse.pressed ? 0.65 : (captureMouse.containsMouse ? 0.95 : 0.45)
             source: Theme.glyphSource("hello-screenshot-symbolic")
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.hoverMs
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             MouseArea {
                 id: captureMouse

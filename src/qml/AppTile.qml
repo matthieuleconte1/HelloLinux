@@ -11,6 +11,8 @@ Rectangle {
     property string iconName: ""
     property string glyph: ""
     property bool selected: false
+    // Le fond de la sélection est dessiné dessous par un Glide : la tuile choisie s'efface pour le laisser voir.
+    property bool glided: false
     property bool running: false
     property real tilePadding: Theme.padding
     property real titleFontSize: Theme.tileFontSize
@@ -19,9 +21,25 @@ Rectangle {
     signal clicked()
 
     radius: Theme.tileRadius
-    color: selected || mouse.containsMouse ? Theme.tileSelection : Theme.tileBackground
+    color: selected && glided ? Qt.rgba(Theme.tileSelection.r, Theme.tileSelection.g, Theme.tileSelection.b, 0)
+        : selected || mouse.containsMouse ? Theme.tileSelection : Theme.tileBackground
     border.color: Theme.cardBorder
     border.width: Theme.strokeWidth
+    opacity: mouse.pressed ? 0.85 : 1
+
+    Behavior on color {
+        ColorAnimation {
+            duration: Theme.hoverMs
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: Theme.hoverMs
+            easing.type: Easing.OutCubic
+        }
+    }
 
     RowIcon {
         x: tile.tilePadding

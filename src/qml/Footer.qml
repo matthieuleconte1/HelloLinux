@@ -91,8 +91,23 @@ Item {
                 visible: footer.actions.length > 1
                 text: "Actions"
                 color: footer.actionsOpen || actionsMouse.containsMouse ? Theme.text : Theme.textDim
+                opacity: actionsMouse.pressed ? 0.7 : 1
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.footerFontSize
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.hoverMs
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.hoverMs
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 MouseArea {
                     id: actionsMouse

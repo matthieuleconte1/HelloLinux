@@ -21,6 +21,8 @@ qt_add_qml_module(hello_qml
     Keycap.qml
     ActionsMenu.qml
     Theme.qml
+    Arrival.qml
+    Glide.qml
     style/default/Selection.qml
     style/default/Background.qml
     text/MarkdownView.qml

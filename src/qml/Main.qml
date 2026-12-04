@@ -15,7 +15,9 @@ Window {
     readonly property real targetPanelHeight: appsMode ? AppsGrid.targetHeight : Theme.panelHeight
     readonly property int screenWidth: Screen.width
     readonly property int screenHeight: Screen.height
-    property real offset: Theme.slide
+    property real offset: Theme.openDistance
+    // La carte suit ses changements de taille en ressort, sauf pendant qu'elle s'ouvre (taille posée d'emblée).
+    property bool fitting: false
 
     function syncScreenSize() {
         if (screenWidth > 0 && screenHeight > 0)
@@ -62,7 +64,11 @@ Window {
                 ? Math.max(Theme.panelMinTop, Math.round((window.height - height) / 2))
                 : Math.max(Theme.panelMinTop, Math.round(window.height * Theme.panelUpperFraction))
 
+        // Ressort de « morph » quand la largeur change (grille d'applications), de « fit » sinon (motion.py).
+        readonly property bool morphing: Math.abs(width - window.targetPanelWidth) > 0.5
+
         maxPanelHeight: window.targetPanelHeight
+        finalWidth: window.targetPanelWidth
         width: window.targetPanelWidth
         height: implicitHeight
         x: window.layered ? Math.round((window.width - width) / 2) : window.margin
@@ -71,9 +77,19 @@ Window {
         onCloseRequested: WindowController.hide(false)
 
         Behavior on width {
-            NumberAnimation {
-                duration: Theme.animationMs
-                easing.type: Easing.OutCubic
+            enabled: Theme.animations && window.fitting
+            SpringAnimation {
+                spring: Theme.morphSpring
+                damping: Theme.morphDamping
+                epsilon: Theme.springEpsilon
+            }
+        }
+        Behavior on height {
+            enabled: Theme.animations && window.fitting
+            SpringAnimation {
+                spring: panel.morphing ? Theme.morphSpring : Theme.fitSpring
+                damping: panel.morphing ? Theme.morphDamping : Theme.fitDamping
+                epsilon: Theme.springEpsilon
             }
         }
     }
@@ -90,60 +106,90 @@ Window {
         value: Theme.radius
     }
 
-    Binding {
-        target: WindowController
-        property: "hideDelay"
-        value: Theme.animationMs
-    }
-
+    // Ouverture : la carte descend en se posant, sur le ressort d'ouverture (fondu et glissement, sans échelle).
     ParallelAnimation {
         id: showAnimation
-        NumberAnimation {
+        OpacityAnimator {
             target: panel
-            property: "opacity"
+            from: 0
             to: 1
-            duration: Theme.animationMs
-            easing.type: Easing.OutCubic
+            duration: Theme.openMs
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.openCurve
         }
         NumberAnimation {
             target: window
             property: "offset"
+            from: Theme.openDistance
             to: 0
-            duration: Theme.animationMs
-            easing.type: Easing.OutCubic
+            duration: Theme.openMs
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.openCurve
         }
     }
 
-    // Jouée pendant que WindowController retarde le masquage (hideDelay).
+    // Fermeture, jouée pendant que WindowController retarde le masquage (hideDelay).
     ParallelAnimation {
         id: hideAnimation
-        NumberAnimation {
+        OpacityAnimator {
             target: panel
-            property: "opacity"
             to: 0
-            duration: Theme.animationMs
+            duration: Theme.closeMs
             easing.type: Easing.InCubic
         }
         NumberAnimation {
             target: window
             property: "offset"
-            to: Theme.slide
-            duration: Theme.animationMs
+            to: Theme.openDistance / 2
+            duration: Theme.closeMs
             easing.type: Easing.InCubic
         }
+    }
+
+    // Lancement d'une application (launchEffects) : effacement rapide, la carte ne bouge pas.
+    OpacityAnimator {
+        id: launchAnimation
+        target: panel
+        to: 0
+        duration: Theme.launchMs
+        easing.type: Easing.InCubic
     }
 
     Connections {
         target: WindowController
         function onShown() {
             hideAnimation.stop()
-            panel.opacity = 0
-            window.offset = Theme.slide
-            showAnimation.start()
+            launchAnimation.stop()
+            window.fitting = false
+            panel.opened = true
+            panel.reveal()
+            if (Theme.animations && Theme.openMs > 0) {
+                panel.opacity = 0
+                window.offset = Theme.openDistance
+                showAnimation.start()
+            } else {
+                showAnimation.stop()
+                panel.opacity = 1
+                window.offset = 0
+            }
+            Qt.callLater(() => window.fitting = true)
         }
         function onHiding(tint) {
             showAnimation.stop()
-            hideAnimation.start()
+            window.fitting = false
+            panel.opened = false
+            // Lu par WindowController juste après ce signal.
+            WindowController.hideDelay = tint ? Theme.launchMs : Theme.closeMs
+            if (!Theme.animations || WindowController.hideDelay <= 0) {
+                hideAnimation.stop()
+                launchAnimation.stop()
+                panel.opacity = 0
+                return
+            }
+            if (tint)
+                launchAnimation.start()
+            else
+                hideAnimation.start()
         }
     }
 }

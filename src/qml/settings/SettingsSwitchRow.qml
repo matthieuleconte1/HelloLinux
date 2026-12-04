@@ -49,7 +49,15 @@ Item {
         anchors.fill: parent
         anchors.margins: Theme.strokeWidth
         radius: Theme.rowRadius
-        color: rowMouse.containsMouse && root.enabled ? Theme.hover : "transparent"
+        color: rowMouse.pressed && root.enabled ? Theme.selection
+            : (rowMouse.containsMouse && root.enabled ? Theme.hover : "transparent")
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.hoverMs
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 
     RowLayout {
@@ -101,6 +109,13 @@ Item {
             color: root.checked ? Theme.accent : Theme.tileBackground
             border.color: root.checked ? Theme.accent : Theme.cardBorder
             border.width: Theme.strokeWidth
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.animationMs
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             Rectangle {
                 id: knob

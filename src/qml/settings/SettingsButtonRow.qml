@@ -31,7 +31,14 @@ Item {
         anchors.fill: parent
         anchors.margins: Theme.strokeWidth
         radius: Theme.rowRadius
-        color: mouse.containsMouse ? Theme.hover : "transparent"
+        color: mouse.pressed ? Theme.selection : (mouse.containsMouse ? Theme.hover : "transparent")
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.hoverMs
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 
     Text {

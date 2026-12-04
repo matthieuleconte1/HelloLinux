@@ -9,6 +9,7 @@ Rectangle {
 
     property int current: 0
     readonly property var actions: Launcher.actions
+    readonly property Item selectedEntry: current >= 0 && current < repeater.count ? repeater.itemAt(current) : null
 
     signal triggered(string kind)
 
@@ -21,8 +22,14 @@ Rectangle {
             triggered(actions[current].kind)
     }
 
-    onVisibleChanged: current = 0
-    onActionsChanged: current = 0
+    onVisibleChanged: {
+        current = 0
+        menuGlide.jump()
+    }
+    onActionsChanged: {
+        current = 0
+        menuGlide.jump()
+    }
 
     implicitWidth: Theme.panelWidth * 0.42
     implicitHeight: column.implicitHeight + Theme.spacing
@@ -31,6 +38,21 @@ Rectangle {
     border.color: Theme.separator
     border.width: Theme.strokeWidth
 
+    Glide {
+        id: menuGlide
+        area: menu.selectedEntry
+            ? Qt.rect(column.x + menu.selectedEntry.x, column.y + menu.selectedEntry.y,
+                      menu.selectedEntry.width, menu.selectedEntry.height)
+            : Qt.rect(0, 0, 0, 0)
+        shown: menu.selectedEntry !== null
+
+        Loader {
+            anchors.fill: parent
+            source: Theme.styleComponent("Selection")
+            onLoaded: item.selected = true
+        }
+    }
+
     Column {
         id: column
         x: Theme.spacing * 0.5
@@ -38,6 +60,7 @@ Rectangle {
         width: parent.width - Theme.spacing
 
         Repeater {
+            id: repeater
             model: menu.actions
 
             delegate: Item {
@@ -57,15 +80,15 @@ Rectangle {
 
                 Binding {
                     target: selection.item
-                    property: "selected"
-                    value: menu.current === entry.index
+                    property: "hovered"
+                    value: mouse.containsMouse && menu.current !== entry.index
                     when: selection.status === Loader.Ready
                 }
 
                 Binding {
                     target: selection.item
-                    property: "hovered"
-                    value: mouse.containsMouse
+                    property: "pressed"
+                    value: mouse.pressed
                     when: selection.status === Loader.Ready
                 }
 

@@ -30,6 +30,10 @@ Item {
         ? topMargin + visibleRows * tileHeight + Math.max(0, visibleRows - 1) * Theme.spacing + dotsHeight + bottomMargin
         : (Launcher.query === "" ? Theme.footerHeight * 2 : 0)
 
+    function arrive() {
+        gridArrival.play(Theme.arriveDelay(0))
+    }
+
     function handleKey(event) {
         const ctrl = Boolean(event.modifiers & Qt.ControlModifier)
         switch (event.key) {
@@ -62,92 +66,162 @@ Item {
         }
     }
 
-    ListView {
-        id: pager
-        objectName: "appsPager"
+    Item {
+        id: pagerSlot
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: dots.top
         anchors.topMargin: root.topMargin
-        visible: root.count > 0
-        orientation: ListView.Horizontal
-        snapMode: ListView.SnapOneItem
-        highlightRangeMode: ListView.StrictlyEnforceRange
-        highlightMoveDuration: Theme.animationMs
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: AppsGrid.pageCount > 1
-        clip: true
-        model: AppsGrid.pages
 
-        property bool userDragging: false
+        ListView {
+            id: pager
+            objectName: "appsPager"
+            width: parent.width
+            height: parent.height
+            visible: root.count > 0
+            orientation: ListView.Horizontal
+            snapMode: ListView.SnapOneItem
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: AppsGrid.pageCount > 1
+            clip: true
+            model: AppsGrid.pages
 
-        Component.onCompleted: {
-            if (count > 0 && AppsGrid.currentPage > 0)
-                positionViewAtIndex(AppsGrid.currentPage, ListView.SnapPosition)
-        }
+            property bool userDragging: false
+            property bool springPage: false
 
-        onDraggingChanged: {
-            if (dragging)
-                userDragging = true
-        }
+            function goTo(page, animate) {
+                if (width <= 0 || count <= 0)
+                    return
+                const clamped = Math.max(0, Math.min(count - 1, page))
+                const target = originX + clamped * width
+                if (!animate || !Theme.animations || Math.abs(contentX - target) < 0.5) {
+                    springPage = false
+                    contentX = target
+                    return
+                }
+                springPage = true
+                contentX = target
+                springPage = false
+            }
 
-        onMovementEnded: {
-            if (!userDragging)
-                return
-            userDragging = false
-            if (width <= 0)
-                return
-            const page = Math.round((contentX - originX) / width)
-            if (page !== AppsGrid.currentPage)
-                AppsGrid.goToPage(page)
-            if (currentIndex !== AppsGrid.currentPage)
-                currentIndex = AppsGrid.currentPage
-        }
+            Behavior on contentX {
+                enabled: pager.springPage
+                SpringAnimation {
+                    spring: Theme.pageSpring
+                    damping: Theme.pageDamping
+                    epsilon: Theme.springEpsilon
+                }
+            }
 
-        delegate: Item {
-            id: pageItem
+            Component.onCompleted: goTo(AppsGrid.currentPage, false)
+            onWidthChanged: {
+                if (!dragging)
+                    goTo(AppsGrid.currentPage, false)
+            }
 
-            required property var modelData
+            onDraggingChanged: {
+                if (dragging)
+                    userDragging = true
+            }
 
-            width: pager.width
-            height: pager.height
+            onMovementEnded: {
+                if (!userDragging)
+                    return
+                userDragging = false
+                if (width <= 0)
+                    return
+                const page = Math.round((contentX - originX) / width)
+                if (page !== AppsGrid.currentPage)
+                    AppsGrid.goToPage(page)
+            }
 
-            Grid {
-                x: Theme.padding
-                columns: root.columns
-                spacing: Theme.spacing
+            delegate: Item {
+                id: pageItem
 
-                Repeater {
-                    model: pageItem.modelData
+                required property var modelData
+                readonly property Item selectedTile: {
+                    const sel = Launcher.selected
+                    const n = tileRepeater.count
+                    for (let i = 0; i < n; ++i) {
+                        const item = tileRepeater.itemAt(i)
+                        if (item && item.modelData.index === sel)
+                            return item
+                    }
+                    return null
+                }
 
-                    delegate: AppTile {
-                        id: appTile
+                width: pager.width
+                height: pager.height
 
-                        required property var modelData
+                Glide {
+                    id: pageGlide
+                    area: pageItem.selectedTile
+                        ? Qt.rect(pageGrid.x + pageItem.selectedTile.x, pageGrid.y + pageItem.selectedTile.y,
+                                  pageItem.selectedTile.width, pageItem.selectedTile.height)
+                        : Qt.rect(0, 0, 0, 0)
+                    shown: pageItem.selectedTile !== null
 
-                        width: root.tileWidth
-                        height: root.tileHeight
-                        tilePadding: Theme.spacing * 1.3
-                        titleFontSize: Theme.rowFontSize
-                        iconDimension: Theme.iconSize * 1.1
-                        title: modelData.title
-                        iconKind: modelData.iconKind
-                        iconName: modelData.iconName
-                        glyph: modelData.glyph
-                        running: modelData.running
-                        selected: Launcher.selected === modelData.index
-                        onClicked: AppsGrid.activateAt(appTile.modelData.index)
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.tileRadius
+                        color: Theme.tileSelection
+                        border.color: Theme.cardBorder
+                        border.width: Theme.strokeWidth
+                    }
+                }
+
+                Grid {
+                    id: pageGrid
+                    x: Theme.padding
+                    columns: root.columns
+                    spacing: Theme.spacing
+
+                    Repeater {
+                        id: tileRepeater
+                        model: pageItem.modelData
+
+                        delegate: AppTile {
+                            id: appTile
+
+                            required property var modelData
+
+                            width: root.tileWidth
+                            height: root.tileHeight
+                            tilePadding: Theme.spacing * 1.3
+                            titleFontSize: Theme.rowFontSize
+                            iconDimension: Theme.iconSize * 1.1
+                            title: modelData.title
+                            iconKind: modelData.iconKind
+                            iconName: modelData.iconName
+                            glyph: modelData.glyph
+                            running: modelData.running
+                            selected: Launcher.selected === modelData.index
+                            glided: true
+                            onClicked: AppsGrid.activateAt(appTile.modelData.index)
+                        }
+                    }
+                }
+
+                Connections {
+                    target: Launcher
+                    function onQueryChanged() {
+                        pageGlide.jump()
                     }
                 }
             }
+        }
+
+        Arrival {
+            id: gridArrival
+            target: pager
         }
     }
 
     // Un seul récepteur pour les deux axes (un WheelHandler n'en écoute qu'un). Sans bouton accepté,
     // les clics et le glisser passent aux tuiles et au pager.
     MouseArea {
-        anchors.fill: pager
+        anchors.fill: pagerSlot
         visible: pager.visible
         acceptedButtons: Qt.NoButton
         onWheel: event => {
@@ -194,6 +268,13 @@ Item {
                         }
                     }
 
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.hoverMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -Theme.spacing * 0.5
@@ -216,16 +297,17 @@ Item {
     Connections {
         target: AppsGrid
         function onStateChanged() {
-            if (!pager.dragging && pager.currentIndex !== AppsGrid.currentPage)
-                pager.currentIndex = AppsGrid.currentPage
+            if (!pager.dragging)
+                pager.goTo(AppsGrid.currentPage, true)
         }
     }
 
     Connections {
         target: Launcher
         function onQueryChanged() {
+            gridArrival.settle()
             if (pager.count > 0)
-                pager.positionViewAtIndex(0, ListView.SnapPosition)
+                pager.goTo(0, false)
         }
     }
 }

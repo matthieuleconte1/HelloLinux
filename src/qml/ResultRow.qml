@@ -2,7 +2,8 @@ import QtQuick
 import Hello
 import Hello.Core
 
-// Une ligne : icône, titre blanc puis sous-titre gris sur la même ligne, type aligné à droite.
+// Une ligne : icône, titre blanc puis sous-titre gris sur la même ligne, type aligné à droite. Le surlignage de la
+// sélection glisse sous les lignes (ResultList) ; ici, seulement le survol.
 Item {
     id: row
 
@@ -21,77 +22,93 @@ Item {
     readonly property bool current: ListView.isCurrentItem
     readonly property bool tiled: index < Launcher.tileCount
 
+    // Arrivée en cascade (ouverture) : seul le contenu bouge, la ligne reste où la liste l'a posée.
+    function arrive(delay) {
+        arrival.play(delay)
+    }
+
     visible: !tiled
     height: tiled ? 0 : Theme.rowHeight
 
-    Loader {
-        id: selection
-        anchors.fill: parent
-        anchors.leftMargin: Theme.spacing
-        anchors.rightMargin: Theme.spacing
-        source: Theme.styleComponent("Selection")
+    Arrival {
+        id: arrival
+        target: body
     }
 
-    Binding {
-        target: selection.item
-        property: "selected"
-        value: row.current
-        when: selection.status === Loader.Ready
-    }
+    Item {
+        id: body
+        width: row.width
+        height: row.height
 
-    Binding {
-        target: selection.item
-        property: "hovered"
-        value: mouse.containsMouse
-        when: selection.status === Loader.Ready
-    }
+        Loader {
+            id: selection
+            anchors.fill: parent
+            anchors.leftMargin: Theme.spacing
+            anchors.rightMargin: Theme.spacing
+            source: Theme.styleComponent("Selection")
+        }
 
-    RowIcon {
-        id: icon
-        x: Theme.padding
-        anchors.verticalCenter: parent.verticalCenter
-        width: Theme.iconSize
-        height: Theme.iconSize
-        iconKind: row.iconKind
-        iconName: row.iconName
-        glyph: row.glyph
-    }
+        Binding {
+            target: selection.item
+            property: "hovered"
+            value: mouse.containsMouse && !row.current
+            when: selection.status === Loader.Ready
+        }
 
-    Text {
-        id: titleText
-        anchors.left: icon.right
-        anchors.leftMargin: Theme.spacing * 1.2
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, typeText.x - x - Theme.spacing * 2)
-        text: row.title
-        color: row.current ? Theme.selectionText : Theme.text
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.rowFontSize
-        elide: Text.ElideRight
-    }
+        Binding {
+            target: selection.item
+            property: "pressed"
+            value: mouse.pressed
+            when: selection.status === Loader.Ready
+        }
 
-    Text {
-        anchors.left: titleText.right
-        anchors.leftMargin: Theme.spacing * 0.6
-        anchors.right: typeText.left
-        anchors.rightMargin: Theme.spacing * 1.2
-        anchors.baseline: titleText.baseline
-        text: row.subtitle ?? ""
-        color: Theme.textDim
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.rowFontSize
-        elide: Text.ElideRight
-    }
+        RowIcon {
+            id: icon
+            x: Theme.padding
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.iconSize
+            height: Theme.iconSize
+            iconKind: row.iconKind
+            iconName: row.iconName
+            glyph: row.glyph
+        }
 
-    Text {
-        id: typeText
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.padding
-        anchors.baseline: titleText.baseline
-        text: row.checked === true ? "✓" : (row.accessory ?? row.kindTitle)
-        color: Theme.textDim
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.rowFontSize
+        Text {
+            id: titleText
+            anchors.left: icon.right
+            anchors.leftMargin: Theme.spacing * 1.2
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, typeText.x - x - Theme.spacing * 2)
+            text: row.title
+            color: row.current ? Theme.selectionText : Theme.text
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.rowFontSize
+            elide: Text.ElideRight
+        }
+
+        Text {
+            anchors.left: titleText.right
+            anchors.leftMargin: Theme.spacing * 0.6
+            anchors.right: typeText.left
+            anchors.rightMargin: Theme.spacing * 1.2
+            anchors.baseline: titleText.baseline
+            text: row.subtitle ?? ""
+            color: Theme.textDim
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.rowFontSize
+            elide: Text.ElideRight
+        }
+
+        Text {
+            id: typeText
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.padding
+            anchors.baseline: titleText.baseline
+            text: row.checked === true ? "✓" : (row.accessory ?? row.kindTitle)
+            color: Theme.textDim
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.rowFontSize
+        }
     }
 
     MouseArea {

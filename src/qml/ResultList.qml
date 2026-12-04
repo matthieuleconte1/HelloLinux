@@ -4,8 +4,44 @@ import Hello
 import Hello.Core
 
 // Liste des résultats ; à la racine et requête vide, les « Récents » passent en tuiles dans l'en-tête.
+// La sélection glisse d'une ligne à l'autre et la liste défile en douceur jusqu'à elle (ressorts de Theme).
 ListView {
     id: list
+
+    // Défilement par ressort : vrai le temps d'écrire la position visée (Behavior on contentY).
+    property bool springScroll: false
+
+    // Ouverture : les lignes visibles arrivent en cascade, tuiles récentes d'abord.
+    function arrive() {
+        const tileRows = headerItem ? headerItem.rowCount : 0
+        if (headerItem)
+            headerItem.arrive()
+        for (let i = 0; i < contentItem.children.length; ++i) {
+            const child = contentItem.children[i]
+            if (typeof child.arrive === "function" && child.index !== undefined && !child.tiled)
+                child.arrive(Theme.arriveDelay(tileRows + Math.max(0, child.index - Launcher.tileCount)))
+        }
+        if (highlightItem) {
+            highlightItem.jump()
+            highlightItem.arrive(Theme.arriveDelay(tileRows + Math.max(0, currentIndex - Launcher.tileCount)))
+        }
+    }
+
+    // Garde la sélection visible, en glissant (SCROLL_SPRING de la 2.1) plutôt qu'en sautant.
+    function follow() {
+        const from = contentY
+        if (currentIndex < Launcher.tileCount)
+            positionViewAtBeginning()
+        else
+            positionViewAtIndex(currentIndex, ListView.Contain)
+        const to = contentY
+        if (!Theme.animations || from === to)
+            return
+        contentY = from
+        springScroll = true
+        contentY = to
+        springScroll = false
+    }
 
     implicitHeight: contentHeight + topMargin + bottomMargin
     model: Launcher.items
@@ -13,15 +49,63 @@ ListView {
     clip: true
     interactive: contentHeight > height
     boundsBehavior: Flickable.StopAtBounds
-    highlightMoveDuration: 0
+    highlightFollowsCurrentItem: false
     topMargin: Theme.spacing * 0.6
     bottomMargin: Theme.spacing * 0.6
 
-    onCurrentIndexChanged: {
-        if (currentIndex < Launcher.tileCount)
-            positionViewAtBeginning()
-        else
-            positionViewAtIndex(currentIndex, ListView.Contain)
+    onCurrentIndexChanged: follow()
+
+    Behavior on contentY {
+        enabled: list.springScroll
+        SpringAnimation {
+            spring: Theme.scrollSpring
+            damping: Theme.scrollDamping
+            epsilon: Theme.springEpsilon
+        }
+    }
+
+    // Liste refaite (frappe, changement de mode) : le surlignage saute à sa place au lieu de glisser.
+    Connections {
+        target: Launcher.items
+        function onModelAboutToBeReset() {
+            if (list.highlightItem) {
+                list.highlightItem.jump()
+                list.highlightItem.settle()
+            }
+        }
+    }
+
+    highlight: Glide {
+        id: glide
+        readonly property Item row: list.currentItem
+        area: row ? Qt.rect(Theme.spacing, row.y, list.width - 2 * Theme.spacing, row.height) : Qt.rect(0, 0, 0, 0)
+        shown: row !== null && list.currentIndex >= Launcher.tileCount
+
+        function arrive(delay) {
+            glideArrival.play(delay)
+        }
+
+        function settle() {
+            glideArrival.settle()
+        }
+
+        Item {
+            id: glideBody
+            width: glide.width
+            height: glide.height
+
+            Loader {
+                id: glideSelection
+                anchors.fill: parent
+                source: Theme.styleComponent("Selection")
+                onLoaded: item.selected = true
+            }
+        }
+
+        Arrival {
+            id: glideArrival
+            target: glideBody
+        }
     }
 
     header: RecentTiles {

@@ -38,12 +38,23 @@ QtObject {
     readonly property real rowFontSize: tokens.rowFontSize * textScale
     readonly property real smallFontSize: tokens.smallFontSize * textScale
     readonly property real footerFontSize: tokens.footerFontSize * textScale
+    readonly property real microFontSize: tokens.microFontSize * textScale
+    readonly property real captionFontSize: tokens.captionFontSize * textScale
+    readonly property real tableFontSize: tokens.tableFontSize * textScale
+    readonly property real bodyFontSize: tokens.bodyFontSize * textScale
+    readonly property real proseFontSize: tokens.proseFontSize * textScale
+    readonly property real subtitleFontSize: tokens.subtitleFontSize * textScale
+    readonly property real headingFontSize: tokens.headingFontSize * textScale
+    readonly property real titleFontSize: tokens.titleFontSize * textScale
+    readonly property real displayFontSize: tokens.displayFontSize * textScale
 
     // Rayons et mesures
     readonly property real radius: tokens.radius
     readonly property real rowRadius: tokens.rowRadius
     readonly property real tileRadius: tokens.tileRadius
     readonly property real iconRadius: tokens.iconRadius
+    readonly property real quoteBarRadius: tokens.quoteBarRadius
+    readonly property real codeRadius: tokens.codeRadius
     readonly property real padding: tokens.padding
     readonly property real spacing: tokens.spacing
     readonly property real fieldHeight: tokens.fieldHeight
@@ -61,10 +72,47 @@ QtObject {
     readonly property real panelMinTop: tokens.panelMinTop
     readonly property real panelUpperFraction: tokens.panelUpperFraction
 
-    // Mouvement
+    // Mouvement (StyleService : durées à 0 quand les animations sont coupées, dans Hello ou le bureau).
+    // xxxMs + xxxCurve : ressort échantillonné pour les animateurs (easing.type: Easing.BezierSpline).
+    // xxxSpring + xxxDamping : paramètres d'un SpringAnimation, qui repart de sa vitesse si la cible change.
     readonly property bool animations: tokens.animations
-    readonly property int animationMs: animations ? tokens.animationMs : 0
+    readonly property int animationMs: tokens.animationMs
+    readonly property int closeMs: tokens.closeMs
+    readonly property int launchMs: tokens.launchMs
+    readonly property int hoverMs: tokens.hoverMs
+    readonly property int openMs: tokens.openMs
+    readonly property var openCurve: tokens.openCurve
+    readonly property real openDistance: tokens.openDistance
+    readonly property int arriveMs: tokens.arriveMs
+    readonly property var arriveCurve: tokens.arriveCurve
+    readonly property real arriveDistance: tokens.arriveDistance
+    readonly property int arriveFirstMs: tokens.arriveFirstMs
+    readonly property int arriveStepMs: tokens.arriveStepMs
+    readonly property int arriveRows: tokens.arriveRows
+    readonly property int footerArriveOrder: tokens.footerArriveOrder
+    readonly property int enterMs: tokens.enterMs
+    readonly property var enterCurve: tokens.enterCurve
+    readonly property real enterDistance: tokens.enterDistance
+    readonly property int menuMs: tokens.menuMs
+    readonly property var menuCurve: tokens.menuCurve
+    readonly property real menuDistance: tokens.menuDistance
+    readonly property real glideSpring: tokens.glideSpring
+    readonly property real glideDamping: tokens.glideDamping
+    readonly property real fitSpring: tokens.fitSpring
+    readonly property real fitDamping: tokens.fitDamping
+    readonly property real morphSpring: tokens.morphSpring
+    readonly property real morphDamping: tokens.morphDamping
+    readonly property real scrollSpring: tokens.scrollSpring
+    readonly property real scrollDamping: tokens.scrollDamping
+    readonly property real pageSpring: tokens.pageSpring
+    readonly property real pageDamping: tokens.pageDamping
+    readonly property real springEpsilon: tokens.springEpsilon
     readonly property real slide: tokens.slide
+
+    // Délai d'arrivée d'un élément de la cascade (ordre plafonné aux premières lignes).
+    function arriveDelay(order) {
+        return arriveFirstMs + Math.min(order, arriveRows - 1) * arriveStepMs
+    }
 
     // Composant d'une peau : style/<style>/<nom>.qml.
     function styleComponent(name) {
