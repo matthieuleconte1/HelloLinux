@@ -17,7 +17,7 @@ défauts mineurs reportés, est dans `.superpowers/sdd/2026-12-03-hello-cpp/prog
 | 7 · Markdown et LaTeX | Gemini | ✅ fusionnée (𝔼, 𝒪 et emoji coupés en deux dans les formules : corrigé) |
 | 8 · Agent IA | Claude → Gemini | ✅ fusionnée (moteurs Hermes/Claude/Codex, conversations 2.1, cache LRU LaTeX dette T7 ; annulation/timeout/groupe de processus, `leave()`, `cmd.chats`, garde `turns.empty()` et `QPointer` portails corrigés ; raccordée à `DesktopActions`, `Notifications`, `WindowController` et `Updater`) |
 | 9 · Grille d'apps | Gemini | ✅ fusionnée (balayage horizontal, « une page par geste » et agrandissement de la fenêtre 72 % × 78 % jusqu'à 1180×800 comme la 2.1 : terminés) |
-| 10 · Réglages | Gemini | en cours |
+| 10 · Réglages | Gemini | ✅ fusionnée (fenêtre des réglages détruite trop tard à la sortie : corrigé) |
 | 11 · Paquet, CI, install.sh | Claude | à faire |
 | 12 · Parité et bêta | toi + Claude | à faire |
 
