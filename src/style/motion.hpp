@@ -21,6 +21,9 @@ struct QtSpring {
 
 constexpr double MIN_DAMPING = 0.35;
 constexpr double QT_STEP = 0.016;
+// Qt 6 (BezierEase) alloue des tableaux fixes de 10 segments : au-delà, valueForProgress() déborde sur le
+// tas.
+constexpr int MAX_BEZIER_SEGMENTS = 10;
 
 // Position à l'instant t (s), de 0 vers 1, départ à l'arrêt.
 double value(Spring spring, double t);
@@ -30,8 +33,8 @@ double slope(Spring spring, double t);
 double settling(Spring spring, double epsilon = 0.001);
 
 // Courbe d'un ressort pour easing.bezierCurve, sur la durée settling(spring) : suite de segments
-// (c1x, c1y, c2x, c2y, x, y), terminée par (1, 1).
-std::vector<double> bezierCurve(Spring spring, int segments = 12);
+// (c1x, c1y, c2x, c2y, x, y), terminée par (1, 1), plafonnée à MAX_BEZIER_SEGMENTS.
+std::vector<double> bezierCurve(Spring spring, int segments = MAX_BEZIER_SEGMENTS);
 
 // Le même ressort pour SpringAnimation.
 QtSpring toQt(Spring spring);

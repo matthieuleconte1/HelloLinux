@@ -1,3 +1,5 @@
+#include <QEasingCurve>
+#include <QPointF>
 #include <QTest>
 #include <cmath>
 
@@ -58,6 +60,31 @@ private slots:
             lastX = x;
             QVERIFY(std::abs(curve[i + 1] - value(spring, x * duration)) < 1e-9);
         }
+    }
+
+    void bezierEvaluatesSafelyInQt() {
+        for (const Spring spring : {Spring{0.38, 0.86}, Spring{0.3, 0.88}, Spring{0.2, 0.85},
+                                    withIntensity(Spring{0.38, 0.86}, 1.6)}) {
+            const std::vector<double> curve = bezierCurve(spring);
+            QVERIFY(curve.size() <= static_cast<std::size_t>(MAX_BEZIER_SEGMENTS) * 6);
+            QEasingCurve easing(QEasingCurve::BezierSpline);
+            for (std::size_t i = 0; i + 5 < curve.size(); i += 6) {
+                easing.addCubicBezierSegment(QPointF(curve[i], curve[i + 1]),
+                                             QPointF(curve[i + 2], curve[i + 3]),
+                                             QPointF(curve[i + 4], curve[i + 5]));
+            }
+            const double duration = settling(spring);
+            for (int k = 0; k <= 50; ++k) {
+                const double u = static_cast<double>(k) / 50.0;
+                const double got = easing.valueForProgress(u);
+                const double want = value(spring, u * duration);
+                QVERIFY2(std::abs(got - want) < 0.01,
+                         qPrintable(QString("u=%1 got=%2 want=%3").arg(u).arg(got).arg(want)));
+            }
+        }
+        // Une demande au-delà de la limite de Qt reste plafonnée.
+        QCOMPARE(bezierCurve(Spring{0.38, 0.86}, 20).size(),
+                 static_cast<std::size_t>(MAX_BEZIER_SEGMENTS) * 6);
     }
 
     void qtSpringReproducesTheResponse() {

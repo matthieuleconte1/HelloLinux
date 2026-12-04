@@ -16,6 +16,7 @@
 #include "core/application_context.hpp"
 #include "features/clipboard/data_control.hpp"
 #include "register.hpp"
+#include "style/style_service.hpp"
 #include "system/single_instance.hpp"
 
 Q_IMPORT_QML_PLUGIN(HelloPlugin)
@@ -135,6 +136,9 @@ int main(int argc, char* argv[]) {
     });
 
     ctx.launcher().refresh();
+    // Captures déterministes : animations coupées en mémoire (settings.json n'est pas modifié).
+    if (parser.isSet(selftest) && parser.isSet(screenshot))
+        ctx.service<hello::StyleService>().setMotionDisabled(true);
     ctx.engine().loadFromModule("Hello", "Main");
     if (ctx.engine().rootObjects().isEmpty()) return 1;
 

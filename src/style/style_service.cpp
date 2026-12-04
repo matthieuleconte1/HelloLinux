@@ -140,6 +140,13 @@ StyleService::StyleService(Settings& settings, DesktopMotion* desktop, QObject* 
         });
 }
 
+void StyleService::setMotionDisabled(bool disabled) {
+    if (m_motionDisabled == disabled) return;
+    m_motionDisabled = disabled;
+    rebuild();
+    emit tokensChanged();
+}
+
 void StyleService::rebuild() {
     const Density density = pick(DENSITIES, m_settings.value(QStringLiteral("rowDensity")).toString());
     const PanelSize panel = pick(PANEL_SIZES, m_settings.value(QStringLiteral("panelSize")).toString());
@@ -218,7 +225,8 @@ void StyleService::rebuild() {
 // amplitudes : tout ce qui bouge passe par ici.
 void StyleService::insertMotion() {
     const double desktop = m_desktop ? m_desktop->factor() : 1.0;
-    const bool enabled = m_settings.value(QStringLiteral("animations")).toBool() && desktop > 0;
+    const bool enabled =
+        !m_motionDisabled && m_settings.value(QStringLiteral("animations")).toBool() && desktop > 0;
     // Multiplicateur des durées : vitesse réglée et facteur du bureau.
     const double scale = enabled ? desktop / speed(m_settings.value(QStringLiteral("animationSpeed"))) : 0.0;
     const double amplitude =

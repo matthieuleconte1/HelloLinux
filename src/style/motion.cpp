@@ -48,6 +48,7 @@ double settling(Spring spring, double epsilon) {
 std::vector<double> bezierCurve(Spring spring, int segments) {
     // Hermite cubique entre des points du ressort (position et vitesse exactes), écrit en Bézier : x reste
     // linéaire dans chaque segment, donc le temps n'est pas déformé.
+    segments = std::clamp(segments, 1, MAX_BEZIER_SEGMENTS);
     const double duration = settling(spring);
     std::vector<double> curve;
     curve.reserve(static_cast<std::size_t>(segments) * 6);

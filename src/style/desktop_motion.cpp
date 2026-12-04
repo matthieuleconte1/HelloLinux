@@ -95,6 +95,8 @@ void DesktopMotion::watchPortal() {
     QDBusMessage call =
         QDBusMessage::createMethodCall(QString::fromLatin1(PORTAL), QString::fromLatin1(PORTAL_PATH),
                                        QString::fromLatin1(PORTAL_SETTINGS), QStringLiteral("ReadOne"));
+    // Ne pas auto-activer le portail sur un bus sans bureau (tests dbus-run-session, TTY).
+    call.setAutoStartService(false);
     call << QString::fromLatin1(GNOME_INTERFACE) << QString::fromLatin1(ENABLE_ANIMATIONS);
     auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(call), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* reply) {

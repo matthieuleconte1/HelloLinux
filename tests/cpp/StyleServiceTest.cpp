@@ -239,6 +239,25 @@ private slots:
         settings.setValue("hotkey", "META+space");
         QCOMPARE(spy.count(), 0);
     }
+
+    void motionDisabledForcesImmediateWithoutChangingSettings() {
+        Settings settings(path());
+        StyleService style(settings);
+        QCOMPARE(style.tokens().value("animations").toBool(), true);
+        QSignalSpy spy(&style, &StyleService::tokensChanged);
+
+        style.setMotionDisabled(true);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(style.tokens().value("animations").toBool(), false);
+        QCOMPARE(ms(style.tokens(), "openMs"), 0);
+        QCOMPARE(ms(style.tokens(), "hoverMs"), 0);
+        QCOMPARE(settings.value("animations").toBool(), true);
+
+        style.setMotionDisabled(false);
+        QCOMPARE(spy.count(), 2);
+        QCOMPARE(style.tokens().value("animations").toBool(), true);
+        QVERIFY(ms(style.tokens(), "openMs") > 0);
+    }
 };
 
 QTEST_MAIN(StyleServiceTest)

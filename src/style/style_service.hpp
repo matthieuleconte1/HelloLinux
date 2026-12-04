@@ -24,6 +24,8 @@ public:
 
     QString style() const { return QStringLiteral("default"); }
     QVariantMap tokens() const { return m_tokens; }
+    // Coupe les animations en mémoire (captures --screenshot déterministes), sans toucher settings.json.
+    void setMotionDisabled(bool disabled);
 
 signals:
     void tokensChanged();
@@ -34,6 +36,7 @@ private:
 
     Settings& m_settings;
     DesktopMotion* m_desktop;
+    bool m_motionDisabled = false;
     QString m_serifFamily;
     QString m_fontFamily;
     QVariantMap m_tokens;
