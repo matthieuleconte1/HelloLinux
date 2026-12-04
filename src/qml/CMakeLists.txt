@@ -11,4 +11,7 @@ qt_add_qml_module(hello_qml
     ResultList.qml
     ResultRow.qml
     Theme.qml
+    features/ClipboardView.qml
+    features/EmojiGrid.qml
+    features/ColorView.qml
 )

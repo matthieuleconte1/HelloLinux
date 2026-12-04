@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(hello VERSION 3.0.0 LANGUAGES CXX)
+project(hello VERSION 3.0.0 LANGUAGES C CXX)
 
 set(HELLO_VERSION "3.0.0-beta.1")
 set(CMAKE_CXX_STANDARD 23)
@@ -12,7 +12,7 @@ option(HELLO_BUILD_TESTS "Compiler les tests Qt Test" ON)
 set(HELLO_LAYER_SHELL "AUTO" CACHE STRING "Fenêtre layer-shell via LayerShellQt (AUTO, ON, OFF)")
 set_property(CACHE HELLO_LAYER_SHELL PROPERTY STRINGS AUTO ON OFF)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick Svg)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core DBus Gui Qml Quick Svg)
 qt_standard_project_setup(REQUIRES 6.5)
 
 set(HELLO_HAVE_LAYER_SHELL OFF)
@@ -27,6 +27,57 @@ if(NOT HELLO_LAYER_SHELL STREQUAL "OFF")
   endif()
 endif()
 message(STATUS "Hello : layer-shell ${HELLO_HAVE_LAYER_SHELL}")
+
+find_package(PkgConfig QUIET)
+find_program(WAYLAND_SCANNER wayland-scanner)
+set(HELLO_HAVE_WAYLAND_DATA_CONTROL OFF)
+set(HELLO_WAYLAND_PROTO_SRCS)
+if(PkgConfig_FOUND AND WAYLAND_SCANNER)
+  pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
+  if(WAYLAND_CLIENT_FOUND)
+    set(HELLO_HAVE_WAYLAND_DATA_CONTROL ON)
+    set(HELLO_PROTO_DIR "${CMAKE_CURRENT_BINARY_DIR}/protocols")
+    file(MAKE_DIRECTORY "${HELLO_PROTO_DIR}")
+
+    # Préfère les XML système (/usr/share/wayland-protocols, wlr-protocols, Qt6), repli sur protocols/.
+    set(EXT_DATA_CONTROL_XML "/usr/share/wayland-protocols/staging/ext-data-control/ext-data-control-v1.xml")
+    if(NOT EXISTS "${EXT_DATA_CONTROL_XML}")
+      set(EXT_DATA_CONTROL_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-data-control-v1.xml")
+    endif()
+
+    set(WLR_DATA_CONTROL_XML "/usr/share/wlr-protocols/unstable/wlr-data-control-unstable-v1.xml")
+    if(NOT EXISTS "${WLR_DATA_CONTROL_XML}")
+      set(WLR_DATA_CONTROL_XML "/usr/share/qt6/wayland/protocols/wlr-data-control/wlr-data-control-unstable-v1.xml")
+    endif()
+    if(NOT EXISTS "${WLR_DATA_CONTROL_XML}")
+      set(WLR_DATA_CONTROL_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-data-control-unstable-v1.xml")
+    endif()
+
+    foreach(proto_spec
+      "ext-data-control-v1|${EXT_DATA_CONTROL_XML}"
+      "wlr-data-control-unstable-v1|${WLR_DATA_CONTROL_XML}")
+      string(REPLACE "|" ";" parts "${proto_spec}")
+      list(GET parts 0 proto_name)
+      list(GET parts 1 proto_xml)
+      set(proto_h "${HELLO_PROTO_DIR}/${proto_name}-client-protocol.h")
+      set(proto_c "${HELLO_PROTO_DIR}/${proto_name}-client-protocol.c")
+      add_custom_command(
+        OUTPUT "${proto_h}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${proto_xml}" "${proto_h}"
+        DEPENDS "${proto_xml}"
+        VERBATIM
+      )
+      add_custom_command(
+        OUTPUT "${proto_c}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${proto_xml}" "${proto_c}"
+        DEPENDS "${proto_xml}" "${proto_h}"
+        VERBATIM
+      )
+      list(APPEND HELLO_WAYLAND_PROTO_SRCS "${proto_h}" "${proto_c}")
+    endforeach()
+  endif()
+endif()
+message(STATUS "Hello : wayland data-control ${HELLO_HAVE_WAYLAND_DATA_CONTROL}")
 
 add_compile_options(-Wall -Wextra)
 
@@ -48,14 +99,27 @@ add_library(hello_lib STATIC
   src/search/apps_source.cpp
   src/search/commands_source.cpp
   src/search/register_search.cpp
+  src/features/clipboard/clipboard_store.cpp
+  src/features/clipboard/data_control.cpp
+  src/features/clipboard/clipboard_mode.cpp
+  src/features/emoji/emoji_index.cpp
+  src/features/emoji/emoji_mode.cpp
+  src/features/colors/colors.cpp
+  src/features/colors/color_mode.cpp
   src/register.cpp
+  ${HELLO_WAYLAND_PROTO_SRCS}
 )
 target_include_directories(hello_lib PUBLIC src)
+if(HELLO_HAVE_WAYLAND_DATA_CONTROL)
+  target_include_directories(hello_lib PRIVATE "${HELLO_PROTO_DIR}")
+  target_link_libraries(hello_lib PRIVATE PkgConfig::WAYLAND_CLIENT)
+  target_compile_definitions(hello_lib PUBLIC HELLO_HAVE_WAYLAND_DATA_CONTROL)
+endif()
 target_compile_definitions(hello_lib PUBLIC
   HELLO_VERSION="${HELLO_VERSION}"
   APP_ID="io.github.matthieuleconte1.Hello"
 )
-target_link_libraries(hello_lib PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg)
+target_link_libraries(hello_lib PUBLIC Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg)
 if(HELLO_HAVE_LAYER_SHELL)
   target_link_libraries(hello_lib PUBLIC LayerShellQt::Interface)
   target_compile_definitions(hello_lib PUBLIC HELLO_HAVE_LAYER_SHELL)
@@ -63,6 +127,9 @@ endif()
 
 file(GLOB HELLO_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS data/icons/*.svg)
 qt_add_resources(hello_lib "hello_icons" PREFIX "/" FILES ${HELLO_ICONS})
+
+file(GLOB HELLO_EMOJI_DATA RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS data/emoji/*.json)
+qt_add_resources(hello_lib "hello_emoji" PREFIX "/" FILES ${HELLO_EMOJI_DATA})
 
 qt_add_executable(hello src/main.cpp)
 target_link_libraries(hello PRIVATE hello_lib)
