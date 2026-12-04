@@ -1,18 +1,17 @@
 #include "search/apps_source.hpp"
 
-#include <QFileInfo>
-#include <QProcess>
 #include <QTimer>
 
 #include "core/launcher_model.hpp"
 #include "core/settings.hpp"
 #include "search/app_index.hpp"
 #include "search/usage.hpp"
+#include "system/desktop.hpp"
 
 namespace hello {
 
 Item makeAppItem(const App& app, const QList<int>& pids, const QString& query, AppIndex& apps, Usage& usage,
-                 Settings& settings, LauncherModel& launcher) {
+                 Settings& settings, LauncherModel& launcher, Desktop& desktop) {
     const bool isRunning = !pids.isEmpty();
 
     Item item;
@@ -25,20 +24,20 @@ Item makeAppItem(const App& app, const QList<int>& pids, const QString& query, A
 
     item.primary = Action{QStringLiteral("Ouvrir"), [app, query, &apps, &usage, &settings, &launcher] {
                               usage.record(app.id, query);
+                              // Lancée avant de masquer le panneau : le jeton d'activation se demande pour sa
+                              // surface, encore affichée.
+                              if (!apps.launch(app)) {
+                                  launcher.showFlash(QStringLiteral("Impossible d'ouvrir %1").arg(app.name));
+                                  return;
+                              }
                               const bool tint = settings.value(QStringLiteral("animations")).toBool() &&
                                                 settings.value(QStringLiteral("launchEffects")).toBool();
                               emit launcher.requestHide(tint);
-                              if (!apps.launch(app)) {
-                                  emit launcher.requestShow();
-                                  launcher.showFlash(QStringLiteral("Impossible d'ouvrir %1").arg(app.name));
-                              }
                           }};
 
-    item.secondary = Action{QStringLiteral("Afficher le lanceur"), [path = app.path, &launcher] {
+    item.secondary = Action{QStringLiteral("Afficher le lanceur"), [path = app.path, &launcher, &desktop] {
                                 emit launcher.requestHide(false);
-                                const QString dir = QFileInfo(path).absolutePath();
-                                if (!dir.isEmpty())
-                                    QProcess::startDetached(QStringLiteral("xdg-open"), {dir});
+                                desktop.reveal({path});
                             }};
 
     if (isRunning) {
@@ -52,8 +51,9 @@ Item makeAppItem(const App& app, const QList<int>& pids, const QString& query, A
     return item;
 }
 
-AppsSource::AppsSource(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher)
-    : m_apps(apps), m_usage(usage), m_settings(settings), m_launcher(launcher) {}
+AppsSource::AppsSource(AppIndex& apps, Usage& usage, Settings& settings, LauncherModel& launcher,
+                       Desktop& desktop)
+    : m_apps(apps), m_usage(usage), m_settings(settings), m_launcher(launcher), m_desktop(desktop) {}
 
 void AppsSource::collect(const RootQuery& query, std::vector<Scored>& out) {
     const QHash<QString, QList<int>> running = m_apps.running();
@@ -63,7 +63,8 @@ void AppsSource::collect(const RootQuery& query, std::vector<Scored>& out) {
         const int total = *s + m_usage.boost(app.id, query.folded);
         const QList<int> pids = running.value(app.desktopId);
         out.push_back({total, [this, app, pids, q = query.trimmed] {
-                           return makeAppItem(app, pids, q, m_apps, m_usage, m_settings, m_launcher);
+                           return makeAppItem(app, pids, q, m_apps, m_usage, m_settings, m_launcher,
+                                              m_desktop);
                        }});
     }
 }

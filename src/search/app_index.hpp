@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <chrono>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -40,11 +41,18 @@ class AppIndex : public QObject {
     Q_OBJECT
 
 public:
+    // Demande un jeton xdg-activation-v1 pour l'app lancée (`appId` : son id .desktop sans l'extension) ;
+    // `done` reçoit le jeton, vide s'il n'y en a pas, et doit toujours être appelé.
+    using ActivationProvider =
+        std::function<void(const QString& appId, std::function<void(const QString& token)> done)>;
+
     explicit AppIndex(QObject* parent = nullptr);
 
     const std::vector<App>& apps() const { return m_apps; }
     void refresh();
+    // Faux si le programme est introuvable ; avec un fournisseur de jeton, le lancement suit son arrivée.
     bool launch(const App& app);
+    void setActivationProvider(ActivationProvider provider);
     QHash<QString, QList<int>> running() const;
     void invalidateRunning();
     void quit(const QList<int>& pids);
@@ -58,6 +66,7 @@ private:
 
     std::vector<App> m_apps;
     QFileSystemWatcher m_watcher;
+    ActivationProvider m_activation;
     QTimer m_reloadTimer;
 
     mutable std::chrono::steady_clock::time_point m_runningAt{};

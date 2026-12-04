@@ -538,15 +538,36 @@ bool AppIndex::launch(const App& app) {
         }
     }
 
-    QProcess proc;
-    proc.setProgram(program);
-    proc.setArguments(args);
-    proc.setProcessEnvironment(launch_env::cleaned(QProcessEnvironment::systemEnvironment()));
-    proc.setWorkingDirectory(!app.workingDir.isEmpty() ? app.workingDir : QDir::homePath());
-    proc.setStandardInputFile(QProcess::nullDevice());
-    proc.setStandardOutputFile(QProcess::nullDevice());
-    proc.setStandardErrorFile(QProcess::nullDevice());
-    return proc.startDetached();
+    const QString workingDir = !app.workingDir.isEmpty() ? app.workingDir : QDir::homePath();
+    const auto start = [program, args, workingDir](const QString& token) {
+        QProcessEnvironment env = launch_env::cleaned(QProcessEnvironment::systemEnvironment());
+        env.remove(QStringLiteral("XDG_ACTIVATION_TOKEN"));
+        env.remove(QStringLiteral("DESKTOP_STARTUP_ID"));
+        // Jeton xdg-activation : l'app lancée prend le focus (KWin, GNOME…), comme avec GdkAppLaunchContext.
+        if (!token.isEmpty()) {
+            env.insert(QStringLiteral("XDG_ACTIVATION_TOKEN"), token);
+            env.insert(QStringLiteral("DESKTOP_STARTUP_ID"), token);
+        }
+        QProcess proc;
+        proc.setProgram(program);
+        proc.setArguments(args);
+        proc.setProcessEnvironment(env);
+        proc.setWorkingDirectory(workingDir);
+        proc.setStandardInputFile(QProcess::nullDevice());
+        proc.setStandardOutputFile(QProcess::nullDevice());
+        proc.setStandardErrorFile(QProcess::nullDevice());
+        return proc.startDetached();
+    };
+    if (!m_activation) return start(QString());
+    if (QStandardPaths::findExecutable(program).isEmpty() && !QFileInfo(program).isExecutable()) return false;
+    QString appId = app.desktopId;
+    if (appId.endsWith(QLatin1String(".desktop"))) appId.chop(8);
+    m_activation(appId, [start](const QString& token) { start(token); });
+    return true;
+}
+
+void AppIndex::setActivationProvider(ActivationProvider provider) {
+    m_activation = std::move(provider);
 }
 
 QHash<QString, QList<int>> AppIndex::running() const {

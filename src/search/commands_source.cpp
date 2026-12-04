@@ -1,6 +1,5 @@
 #include "search/commands_source.hpp"
 
-#include <QStandardPaths>
 #include <algorithm>
 #include <array>
 #include <map>
@@ -12,6 +11,7 @@
 #include "search/apps_source.hpp"
 #include "search/fuzzy.hpp"
 #include "search/usage.hpp"
+#include "system/desktop.hpp"
 
 namespace hello {
 
@@ -21,36 +21,6 @@ constexpr int KEYWORD_MATCH_SCORE = 520;
 constexpr int TOP_RECENTS_CANDIDATES = 12;
 constexpr std::size_t MAX_RECENTS = 6;
 constexpr int HINT_RECENTS_THRESHOLD = 3;
-
-struct TerminalDisplay {
-    const char* cmd;
-    const char* label;
-};
-
-constexpr auto TERMINAL_LABELS = std::to_array<TerminalDisplay>({
-    {"ghostty", "Ghostty"},
-    {"kitty", "kitty"},
-    {"wezterm", "WezTerm"},
-    {"alacritty", "Alacritty"},
-    {"foot", "foot"},
-    {"konsole", "Konsole"},
-    {"gnome-terminal", "Terminal GNOME"},
-    {"ptyxis", "Ptyxis"},
-    {"xfce4-terminal", "Terminal Xfce"},
-    {"xterm", "XTerm"},
-});
-
-QString terminalDisplayName(const Settings& settings) {
-    const QString preferred = settings.value(QStringLiteral("terminal")).toString();
-    QString firstInstalled;
-    for (const TerminalDisplay& t : TERMINAL_LABELS) {
-        const QString cmd = QString::fromLatin1(t.cmd);
-        if (QStandardPaths::findExecutable(cmd).isEmpty()) continue;
-        if (cmd == preferred) return QString::fromUtf8(t.label);
-        if (firstInstalled.isEmpty()) firstInstalled = QString::fromUtf8(t.label);
-    }
-    return firstInstalled.isEmpty() ? QStringLiteral("XTerm") : firstInstalled;
-}
 
 } // namespace
 
@@ -88,8 +58,9 @@ void CommandsSource::collect(const RootQuery& query, std::vector<Scored>& out) {
 }
 
 SuggestionsSource::SuggestionsSource(AppIndex& apps, Registries& registries, Usage& usage, Settings& settings,
-                                     LauncherModel& launcher)
-    : m_apps(apps), m_registries(registries), m_usage(usage), m_settings(settings), m_launcher(launcher) {}
+                                     LauncherModel& launcher, Desktop& desktop)
+    : m_apps(apps), m_registries(registries), m_usage(usage), m_settings(settings), m_launcher(launcher),
+      m_desktop(desktop) {}
 
 std::optional<std::vector<Item>> SuggestionsSource::intercept(const RootQuery& query) {
     if (!query.trimmed.isEmpty()) return std::nullopt;
@@ -114,7 +85,7 @@ std::optional<std::vector<Item>> SuggestionsSource::intercept(const RootQuery& q
             if (const auto ait = byApp.find(itemId); ait != byApp.end()) {
                 const App& app = *ait->second;
                 Item item = makeAppItem(app, running.value(app.desktopId), QString(), m_apps, m_usage,
-                                        m_settings, m_launcher);
+                                        m_settings, m_launcher, m_desktop);
                 item.section = QStringLiteral("Récents");
                 out.emplace_back(std::move(item));
             } else if (const auto cit = byCmd.find(itemId); cit != byCmd.end()) {
@@ -142,10 +113,8 @@ std::optional<std::vector<Item>> SuggestionsSource::intercept(const RootQuery& q
         hint.id = QStringLiteral("hint.shell");
         hint.section = QStringLiteral("Terminal");
         hint.title = QStringLiteral("cd ~/dossier   ·   > commande shell");
-        hint.subtitle =
-            QStringLiteral(
-                "« cd ./code » ouvre ~/code dans le gestionnaire de fichiers · Ctrl ↵ l'ouvre dans %1")
-                .arg(terminalDisplayName(m_settings));
+        hint.subtitle = QStringLiteral("« cd ./code » ouvre ~/code dans %1 · Ctrl ↵ l'ouvre dans %2")
+                            .arg(m_desktop.fileManagerName(), m_desktop.terminal().name);
         hint.icon = Icon::symbol(QStringLiteral("hello-terminal-symbolic"));
         hint.kind = ItemKind::Terminal;
         hint.primary =
