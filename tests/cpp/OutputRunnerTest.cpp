@@ -41,6 +41,12 @@ bool isDeadOrZombie(pid_t pid) {
 QByteArray procInfo(pid_t pid) {
     QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
     QByteArray info = stat.open(QIODevice::ReadOnly) ? stat.readAll().trimmed() : QByteArray("absent");
+    QFile status(QStringLiteral("/proc/%1/status").arg(pid));
+    if (status.open(QIODevice::ReadOnly)) {
+        for (const QByteArray& line : status.readAll().split('\n'))
+            if (line.startsWith("PPid") || line.startsWith("Sig") || line.startsWith("NSpgid"))
+                info += " | " + line;
+    }
     info += " | /bin/sh -> " + QFile::symLinkTarget(QStringLiteral("/bin/sh")).toUtf8();
     info += " | test pgrp " + QByteArray::number(::getpgrp());
     return info;

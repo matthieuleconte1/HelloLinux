@@ -34,6 +34,21 @@ public:
 } // namespace
 
 // Faux moteurs : des scripts shell qui écrivent des lignes JSON, comme Hermes, Claude Code ou Codex.
+// Diagnostic d'échec : état, groupe, signaux ignorés/bloqués du processus, et le shell réel.
+QByteArray procInfo(pid_t pid) {
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+    QByteArray info = stat.open(QIODevice::ReadOnly) ? stat.readAll().trimmed() : QByteArray("absent");
+    QFile status(QStringLiteral("/proc/%1/status").arg(pid));
+    if (status.open(QIODevice::ReadOnly)) {
+        for (const QByteArray& line : status.readAll().split('\n'))
+            if (line.startsWith("PPid") || line.startsWith("Sig") || line.startsWith("NSpgid"))
+                info += " | " + line;
+    }
+    info += " | /bin/sh -> " + QFile::symLinkTarget(QStringLiteral("/bin/sh")).toUtf8();
+    info += " | test pgrp " + QByteArray::number(::getpgrp());
+    return info;
+}
+
 class AgentRunTest : public QObject {
     Q_OBJECT
 
@@ -397,7 +412,7 @@ private slots:
         QVERIFY(timer.elapsed() < 5000);
         QCOMPARE(run->phase(), AgentRun::Phase::Failed);
         QCOMPARE(run->text(), QStringLiteral("Annulé."));
-        QTRY_VERIFY_WITH_TIMEOUT(processGoneOrZombie(childPid), 5000);
+        QTRY_VERIFY2_WITH_TIMEOUT(processGoneOrZombie(childPid), procInfo(childPid).constData(), 5000);
     }
 
     // Important 1 : dépassement du budget + escalade SIGKILL si le moteur ignore SIGTERM.
