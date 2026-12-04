@@ -7,8 +7,10 @@
 #include <QRegion>
 #include <QScreen>
 #include <QTimer>
+#include <algorithm>
 #include <cmath>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -152,11 +154,18 @@ void WindowController::resetTo(const QString& mode) {
     if (!mode.isEmpty() && mode != ROOT && m_registries.mode(mode)) m_launcher.enter(mode);
 }
 
+void WindowController::addResumeCheck(std::function<bool()> check) {
+    if (check) m_resumeChecks.emplace_back(std::move(check));
+}
+
 void WindowController::show(const QString& mode) {
     if (!m_window) return;
     m_hideTimer.stop();
     const auto now = std::chrono::steady_clock::now();
-    const bool resume = (mode.isEmpty() || mode == ROOT) && m_resumeUntil && now < *m_resumeUntil;
+    const bool shouldResume =
+        (m_resumeUntil && now < *m_resumeUntil) ||
+        std::ranges::any_of(m_resumeChecks, [](const auto& check) { return check && check(); });
+    const bool resume = (mode.isEmpty() || mode == ROOT) && shouldResume;
     if (!resume) resetTo(mode);
     m_resumeUntil.reset();
 

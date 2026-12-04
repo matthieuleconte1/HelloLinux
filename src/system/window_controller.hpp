@@ -9,6 +9,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace hello {
 
@@ -52,6 +53,10 @@ public:
     // fois.
     void requestActivationToken(const QString& appId, std::function<void(const QString& token)> done);
 
+    // Prédicat indiquant qu'un écran travaille ou attend en arrière-plan (ex. l'IA) : rouvrir Hello y
+    // revient.
+    void addResumeCheck(std::function<bool()> check);
+
     bool layerShell() const { return m_layerShell; }
     bool visible() const { return m_visible; }
     QString position() const;
@@ -88,6 +93,7 @@ private:
     int m_hideDelay = 0;
     QTimer m_hideTimer;
     std::optional<std::chrono::steady_clock::time_point> m_resumeUntil;
+    std::vector<std::function<bool()>> m_resumeChecks;
 };
 
 } // namespace hello

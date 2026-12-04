@@ -5,6 +5,7 @@
 #include <QString>
 #include <QStringList>
 #include <QStringView>
+#include <QTimer>
 #include <array>
 #include <map>
 #include <optional>
@@ -92,6 +93,7 @@ private:
     HermesAccounts m_hermes;
     std::vector<ModelChoice> m_codexModels;
     QProcess m_shell;
+    QTimer m_shellTimeout;
 };
 
 // Réglage d'un niveau : fournisseur, compte (Hermes seulement), modèle, raisonnement.

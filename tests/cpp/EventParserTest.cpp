@@ -82,6 +82,20 @@ private slots:
         const auto failed = feed(QStringLiteral("codex"), {"{\"type\": \"error\", \"message\": \"réseau\"}",
                                                            "{\"type\": \"turn.completed\"}"});
         QCOMPARE(failed, (std::vector<Event>{{K::Failure, QStringLiteral("réseau")}}));
+
+        const auto extra =
+            feed(QStringLiteral("codex"),
+                 {"{\"type\": \"item.started\", \"item\": {\"type\": \"file_change\"}}",
+                  "{\"type\": \"item.started\", \"item\": {\"type\": \"mcp_tool_call\", \"tool\": \"docs\"}}",
+                  "{\"type\": \"item.started\", \"item\": {\"type\": \"mcp_tool_call\", \"tool\": \"\"}}",
+                  "{\"type\": \"turn.failed\", \"error\": {\"message\": \"quota dépassé\"}}"});
+        QCOMPARE(extra, (std::vector<Event>{{K::Step, QStringLiteral("Modifie des fichiers")},
+                                            {K::Step, QStringLiteral("docs")},
+                                            {K::Step, QStringLiteral("Utilise un outil")},
+                                            {K::Failure, QStringLiteral("quota dépassé")}}));
+
+        const auto turnFailedFallback = feed(QStringLiteral("codex"), {"{\"type\": \"turn.failed\"}"});
+        QCOMPARE(turnFailedFallback, (std::vector<Event>{{K::Failure, QStringLiteral("Codex a échoué.")}}));
     }
 
     void garbageIsIgnored() {

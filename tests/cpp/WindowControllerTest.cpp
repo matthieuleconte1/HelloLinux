@@ -97,6 +97,31 @@ private slots:
         QVERIFY(m_controller->visible());
         QVERIFY(m_window->isVisible());
     }
+
+    void resumeCheckKeepsModeOnReopen() {
+        class DummyMode : public Mode {
+        public:
+            QString id() const override { return QStringLiteral("dummy"); }
+            QString title() const override { return QStringLiteral("Dummy"); }
+            QString icon() const override { return {}; }
+            QString placeholder() const override { return {}; }
+            std::vector<Item> items(const QString&) override { return {}; }
+        };
+        m_registries->addMode(new DummyMode());
+        bool keep = true;
+        m_controller->addResumeCheck([&keep] { return keep; });
+
+        m_controller->show();
+        m_launcher->enter(QStringLiteral("dummy"));
+        m_controller->hide(false, false);
+        m_controller->show();
+        QCOMPARE(m_launcher->mode(), QStringLiteral("dummy"));
+
+        keep = false;
+        m_controller->hide(false, false);
+        m_controller->show();
+        QCOMPARE(m_launcher->mode(), QStringLiteral("root"));
+    }
 };
 
 QTEST_MAIN(WindowControllerTest)

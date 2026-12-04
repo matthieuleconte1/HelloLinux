@@ -14,9 +14,13 @@
 #include "agent/agent_desktop.hpp"
 #include "agent/chats_mode.hpp"
 #include "core/application_context.hpp"
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
 #include "core/paths.hpp"
 #include "core/settings.hpp"
+#include "system/notifications.hpp"
+#include "system/updater.hpp"
+#include "system/window_controller.hpp"
 
 namespace hello::agent {
 
@@ -180,8 +184,8 @@ public:
     explicit AgentInterceptSource(AgentService& service) : m_service(service) {}
 
     Placement placement() const override { return Placement::Intercept; }
-    // Avant les suggestions de la requête vide : des pièces jointes appellent l'IA.
-    int priority() const override { return -1; }
+    // Avant les suggestions et mises à jour de la requête vide : des pièces jointes appellent l'IA.
+    int priority() const override { return -2; }
 
     std::optional<std::vector<Item>> intercept(const RootQuery& query) override {
         const QString& q = query.trimmed;
@@ -280,8 +284,8 @@ AgentService::AgentService(Settings& settings, LauncherModel& launcher, std::uni
     connect(&m_chats, &ChatStore::changed, this, [this] {
         if (m_chatsMode) emit m_chatsMode->itemsChanged();
     });
-    connect(&m_launcher, &LauncherModel::requestHide, this, [this] { m_presented = false; });
-    connect(&m_launcher, &LauncherModel::requestShow, this, [this] { m_presented = true; });
+    connect(&m_launcher, &LauncherModel::requestHide, this, [this] { setPresented(false); });
+    connect(&m_launcher, &LauncherModel::requestShow, this, [this] { setPresented(true); });
     connect(&m_launcher, &LauncherModel::queryChanged, this, [this] { m_escape.reset(); });
     connect(&m_launcher, &LauncherModel::modeChanged, this, [this] { m_escape.reset(); });
 
@@ -296,6 +300,18 @@ void AgentService::registerModes(Registries& registries) {
     registries.addMode(m_chatsMode);
     registries.addRootSource(std::make_unique<AgentInterceptSource>(*this));
     registries.addRootSource(std::make_unique<AgentTrailingSource>(*this));
+    registries.addCommand(Command{
+        .id = QStringLiteral("cmd.chats"),
+        .title = QStringLiteral("Conversations avec l'IA"),
+        .subtitle = QStringLiteral("Reprendre ou poser une question de suite"),
+        .keywords = QStringLiteral(
+            "hermes claude codex ia ai agent chat conversations historique memoire discussions"),
+        .icon = tinted(QStringLiteral("hello-chats-symbolic")),
+        .action = [this] { m_launcher.enter(QStringLiteral("chats")); },
+        .suggested = false,
+        .actionTitle = QStringLiteral("Ouvrir"),
+        .secondary = std::nullopt,
+    });
 }
 
 bool AgentService::available() const {
@@ -304,7 +320,16 @@ bool AgentService::available() const {
 }
 
 QString AgentService::assistantName(int form) const {
-    return assistant(m_settings).at(static_cast<std::size_t>(form));
+    return assistant(m_settings).at(static_cast<std::size_t>(std::clamp(form, 0, 2)));
+}
+
+void AgentService::setPresented(bool presented) {
+    m_presented = presented;
+    if (presented) m_unseenResult = false;
+}
+
+bool AgentService::inBackground() const {
+    return inAgentMode() && m_run && (m_run->isThinking() || m_unseenResult);
 }
 
 bool AgentService::inAgentMode() const {
@@ -427,6 +452,7 @@ std::vector<Item> AgentService::slashItems(const QString& text) {
 
 void AgentService::runSlash(const QString& name, const QString& args) {
     if (name == u"resume") {
+        if (inAgentMode()) leave();
         m_launcher.enter(QStringLiteral("chats"));
         m_launcher.setQuery(args);
     } else if (name == u"new") {
@@ -544,8 +570,9 @@ void AgentService::newConversation(const QString& request) {
 
 std::shared_ptr<Conversation> AgentService::currentConversation() const {
     if (inAgentMode() && m_run && !m_run->conversation()->turns.empty()) return m_run->conversation();
-    const auto& chats = m_chats.conversations();
-    return chats.empty() ? nullptr : chats.front();
+    for (const auto& chat : m_chats.conversations())
+        if (chat && !chat->turns.empty()) return chat;
+    return nullptr;
 }
 
 void AgentService::retryLast() {
@@ -569,7 +596,7 @@ void AgentService::retryLast() {
 
 void AgentService::continueLastInTerminal() {
     const auto conversation = currentConversation();
-    if (!conversation) {
+    if (!conversation || conversation->turns.empty()) {
         m_launcher.showFlash(QStringLiteral("Aucune conversation à continuer"));
         return;
     }
@@ -591,7 +618,7 @@ void AgentService::continueLastInTerminal() {
 
 void AgentService::copyLastAnswer() {
     const auto conversation = currentConversation();
-    if (!conversation) {
+    if (!conversation || conversation->turns.empty()) {
         m_launcher.showFlash(QStringLiteral("Aucune réponse à copier"));
         return;
     }
@@ -622,16 +649,27 @@ void AgentService::openHermesMemory() {
 
 // MARK: Demande en cours
 
+void AgentService::detachRun(bool cancelRunning) {
+    m_escape.reset();
+    m_hideTimer.stop();
+    m_elapsedTimer.stop();
+    m_unseenResult = false;
+    if (!m_run) return;
+    AgentRun* previous = m_run;
+    m_run = nullptr;
+    previous->disconnect(this);
+    if (cancelRunning && previous->isThinking()) previous->cancel();
+    if (previous->isThinking())
+        connect(previous, &AgentRun::finished, previous, &QObject::deleteLater);
+    else
+        previous->deleteLater();
+    emit runChanged();
+}
+
 void AgentService::attachRun(AgentRun* run) {
-    if (m_run && m_run != run) {
-        AgentRun* previous = m_run;
-        previous->disconnect(this);
-        // Une demande remplacée qui travaille encore finit en arrière-plan.
-        if (previous->isThinking())
-            connect(previous, &AgentRun::finished, previous, &QObject::deleteLater);
-        else
-            previous->deleteLater();
-    }
+    if (m_run && m_run != run) detachRun(false);
+    m_hideTimer.stop();
+    m_unseenResult = false;
     m_run = run;
     m_escape.reset();
     m_shownPhase = run->phase();
@@ -645,7 +683,10 @@ void AgentService::attachRun(AgentRun* run) {
         }
     });
     connect(run, &AgentRun::finished, this, [this, run] { runFinished(run); });
-    m_elapsedTimer.start();
+    if (run->isThinking())
+        m_elapsedTimer.start();
+    else
+        m_elapsedTimer.stop();
     emit runChanged();
     refreshItems();
 }
@@ -654,7 +695,9 @@ void AgentService::runFinished(AgentRun* run) {
     if (run != m_run) return;
     m_escape.reset();
     // Fermer Hello ne l'arrête pas : s'il finit pendant ce temps, une notification prévient.
-    if (m_presented || run->phase() == AgentRun::Phase::Delegated || !m_notifier) return;
+    if (m_presented || run->phase() == AgentRun::Phase::Delegated) return;
+    m_unseenResult = true;
+    if (!m_notifier) return;
     const QString title = engineTitle(run->engine());
     QString heading;
     if (run->phase() == AgentRun::Phase::Answer)
@@ -666,17 +709,18 @@ void AgentService::runFinished(AgentRun* run) {
     if (heading.isEmpty()) return;
     const QString body = (run->request() + QStringLiteral(" — ") + QString(run->text()).replace(u'\n', u' '))
                              .left(NOTIFICATION_BODY);
-    m_notifier->notify(heading, body, [this] { emit m_launcher.requestShow(); });
+    QPointer<AgentService> self(this);
+    m_notifier->notify(heading, body, [self] {
+        if (self) emit self->m_launcher.requestShow();
+    });
 }
 
 void AgentService::onModeLeave() {
-    m_escape.reset();
-    if (m_run) m_run->cancel();
+    detachRun(true);
 }
 
 void AgentService::leave() {
-    m_escape.reset();
-    if (m_run) m_run->cancel();
+    detachRun(true);
     if (!m_launcher.query().isEmpty()) m_launcher.setQuery(QString());
     m_launcher.back();
 }
@@ -841,25 +885,30 @@ void AgentService::stepAside(std::function<void(std::function<void(std::vector<A
     const QString text = m_launcher.query();
     std::vector<Attachment> kept = m_attachments;
     emit m_launcher.requestHide(false);
-    work([this, text, kept = std::move(kept)](std::vector<Attachment> added) {
-        emit m_launcher.requestShow();
-        m_attachments = kept;
-        attach(std::move(added));
-        emit attachmentsChanged();
-        m_launcher.setQuery(text);
+    QPointer<AgentService> self(this);
+    work([self, text, kept = std::move(kept)](std::vector<Attachment> added) {
+        if (!self) return;
+        emit self->m_launcher.requestShow();
+        self->m_attachments = kept;
+        self->attach(std::move(added));
+        emit self->attachmentsChanged();
+        self->m_launcher.setQuery(text);
     });
 }
 
 void AgentService::pickFiles() {
     if (!available()) return;
     const QString title = QStringLiteral("Fichiers à donner à ") + assistantName(0);
-    stepAside([title](auto back) { agent::pickFiles(title, std::move(back)); });
+    stepAside([this, title](auto back) { m_desktop->pickFiles(title, std::move(back)); });
 }
 
 void AgentService::capture() {
     if (!available()) return;
     stepAside([this](auto back) {
-        QTimer::singleShot(CAPTURE_DELAY_MS, this, [back = std::move(back)] { captureScreen(back); });
+        QPointer<AgentService> self(this);
+        QTimer::singleShot(CAPTURE_DELAY_MS, this, [self, back = std::move(back)]() mutable {
+            if (self) self->m_desktop->captureScreen(std::move(back));
+        });
     });
 }
 
@@ -1018,6 +1067,16 @@ AgentService& registerAgentWith(ApplicationContext& ctx, AgentSetup setup) {
     ctx.launcher().addKeyFilter([&service](int key, Qt::KeyboardModifiers modifiers, bool repeat) {
         return service.filterKey(key, modifiers, repeat);
     });
+    if (auto* window = ctx.findService<WindowController>()) {
+        service.setPresented(window->visible());
+        QObject::connect(window, &WindowController::visibleChanged, &service,
+                         [&service, window] { service.setPresented(window->visible()); });
+        QObject::connect(window, &WindowController::shown, &service,
+                         [&service] { service.setPresented(true); });
+        window->addResumeCheck([&service] { return service.inBackground(); });
+    }
+    if (auto* updater = ctx.findService<Updater>())
+        updater->addBusyCheck([&service] { return service.thinking(); });
     if (setup.locateEngines) {
         QObject::connect(&service.catalog(), &EngineCatalog::changed, &service,
                          [&service, &ctx] { service.catalog().adaptModels(ctx.settings()); });
@@ -1034,9 +1093,12 @@ namespace hello {
 void registerAgent(ApplicationContext& ctx) {
     // Captures et images collées d'une session précédente.
     agent::cleanUpAttachments();
-    agent::registerAgentWith(
-        ctx, agent::AgentSetup{std::make_unique<agent::DefaultDesktop>(ctx.settings(), ctx.launcher()),
-                               std::make_unique<agent::DBusNotifier>(), true});
+    std::unique_ptr<agent::Notifier> notifier;
+    if (auto* notifications = ctx.findService<Notifications>())
+        notifier = std::make_unique<agent::SystemNotifier>(*notifications);
+    agent::registerAgentWith(ctx, agent::AgentSetup{std::make_unique<agent::CoreDesktop>(
+                                                        ctx.service<DesktopActions>(), ctx.launcher()),
+                                                    std::move(notifier), true});
 }
 
 } // namespace hello

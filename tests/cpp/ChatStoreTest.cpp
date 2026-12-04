@@ -2,6 +2,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -155,6 +156,28 @@ private slots:
             QVERIFY(store.search(QString()).empty());
         }
         QCOMPARE(read(path), QByteArray("[{\"id\": tronqué"));
+    }
+
+    // Mineur 5 : un id vide dans JSON reçoit un UUID neuf ; remove() sans correspondance n'écrit pas.
+    void emptyIdGetsUuidAndNoopRemoveSkipsWrite() {
+        QJsonObject obj;
+        obj.insert(QStringLiteral("id"), QString());
+        obj.insert(QStringLiteral("turns"),
+                   QJsonArray{turn(1, QStringLiteral("q"), QStringLiteral("a"), "answer")});
+        const Conversation loaded = Conversation::load(obj);
+        QVERIFY(!loaded.id.isEmpty());
+
+        const QString path = m_dir.filePath(QStringLiteral("noop/chats.json"));
+        QDir().mkpath(m_dir.filePath(QStringLiteral("noop")));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("[{\"id\": corrompu");
+        f.close();
+        ChatStore store(path);
+        QSignalSpy spy(&store, &ChatStore::changed);
+        store.remove(QStringLiteral("inexistant"));
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(read(path), QByteArray("[{\"id\": corrompu"));
     }
 };
 

@@ -2,26 +2,26 @@
 
 #include <QObject>
 #include <QString>
-#include <QStringList>
+#include <QVariantList>
 #include <QVariantMap>
 #include <functional>
-#include <map>
+#include <vector>
 
 #include "agent/agent_mode.hpp"
 #include "agent/agent_run.hpp"
 
 namespace hello {
+class DesktopActions;
 class LauncherModel;
-class Settings;
+class Notifications;
 } // namespace hello
 
 namespace hello::agent {
 
-// Bureau par défaut, en attendant le service du bureau de la tâche 2 : terminal choisi dans les réglages (ou
-// le premier installé), xdg-open, presse-papiers par LauncherModel::copyRequested.
-class DefaultDesktop : public AgentDesktop {
+// Relie l'agent au service de bureau unique (`DesktopActions`) et au presse-papiers du lanceur.
+class CoreDesktop : public AgentDesktop {
 public:
-    DefaultDesktop(Settings& settings, LauncherModel& launcher);
+    CoreDesktop(DesktopActions& desktop, LauncherModel& launcher);
 
     void runInTerminal(const QString& command, const QString& directory) override;
     QString terminalName() const override;
@@ -29,25 +29,19 @@ public:
     void copy(const QString& text) override;
 
 private:
-    Settings& m_settings;
+    DesktopActions& m_desktop;
     LauncherModel& m_launcher;
 };
 
-// org.freedesktop.Notifications ; un clic sur la notification appelle `activated`.
-class DBusNotifier : public QObject, public Notifier {
-    Q_OBJECT
-
+// Relie l'agent au service de notifications système (`hello::Notifications`).
+class SystemNotifier : public Notifier {
 public:
-    explicit DBusNotifier(QObject* parent = nullptr);
+    explicit SystemNotifier(Notifications& notifications);
 
     void notify(const QString& title, const QString& body, std::function<void()> activated) override;
 
-private slots:
-    void actionInvoked(uint id, const QString& key);
-    void closed(uint id, uint reason);
-
 private:
-    std::map<uint, std::function<void()>> m_pending;
+    Notifications& m_notifications;
 };
 
 // Portails XDG (Screenshot, FileChooser) : une requête, puis le signal Response de son objet Request.

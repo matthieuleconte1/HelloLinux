@@ -16,6 +16,8 @@ namespace hello::agent {
 
 namespace {
 
+constexpr int LOCATE_TIMEOUT_MS = 5000;
+
 struct LevelDefaults {
     const char* provider;
     const char* model;
@@ -96,17 +98,30 @@ LevelKeys levelKeys(int level) {
 EngineCatalog::EngineCatalog(QObject* parent) : QObject(parent) {
     m_path = qEnvironmentVariable("PATH", QStringLiteral("/usr/bin:/bin")).split(u':', Qt::SkipEmptyParts);
     m_path.append(QDir::homePath() + QStringLiteral("/.local/bin"));
+    m_shellTimeout.setSingleShot(true);
+    m_shellTimeout.setInterval(LOCATE_TIMEOUT_MS);
+    connect(&m_shellTimeout, &QTimer::timeout, this, [this] {
+        if (m_shell.state() == QProcess::NotRunning) return;
+        m_shell.kill();
+        m_shell.waitForFinished(500);
+        located({});
+    });
     connect(&m_shell, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
+        m_shellTimeout.stop();
         const QString out = QString::fromUtf8(m_shell.readAllStandardOutput()).trimmed();
         const QString line = out.section(u'\n', -1);
         located(code == 0 && status == QProcess::NormalExit && line.contains(u'/') ? line : QString());
     });
     connect(&m_shell, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) located({});
+        if (error == QProcess::FailedToStart) {
+            m_shellTimeout.stop();
+            located({});
+        }
     });
 }
 
 EngineCatalog::~EngineCatalog() {
+    m_shellTimeout.stop();
     m_shell.disconnect(this);
     if (m_shell.state() != QProcess::NotRunning) {
         m_shell.kill();
@@ -118,6 +133,8 @@ void EngineCatalog::locate() {
     if (m_shell.state() != QProcess::NotRunning) return;
     QString sh = qEnvironmentVariable("SHELL");
     if (sh.isEmpty()) sh = QStringLiteral("/bin/bash");
+    m_shell.setStandardInputFile(QProcess::nullDevice());
+    m_shellTimeout.start();
     m_shell.start(sh,
                   {QStringLiteral("-l"), QStringLiteral("-c"), QStringLiteral("printf \"%s\" \"$PATH\"")});
 }

@@ -53,10 +53,16 @@ Item {
     }
 
     Text {
+        id: placeholderText
+        objectName: "searchPlaceholder"
         anchors.fill: input
         verticalAlignment: Text.AlignVCenter
         visible: !root.agentThinking && input.text === ""
-        text: Launcher.placeholder
+        text: Launcher.mode === "root" && Agent.attachments.length > 0
+            ? (Agent.attachments.length === 1
+                ? `Que doit faire ${Agent.assistantName(0)} avec ce fichier ?`
+                : `Que doit faire ${Agent.assistantName(0)} avec ces fichiers ?`)
+            : Launcher.placeholder
         color: Theme.placeholder
         font: input.font
         elide: Text.ElideRight

@@ -63,7 +63,8 @@ Conversation::Conversation() : id(uuid()) {}
 
 Conversation Conversation::load(const QJsonObject& data) {
     Conversation c;
-    if (const QJsonValue id = data.value(QStringLiteral("id")); id.isString()) c.id = id.toString();
+    if (const QJsonValue id = data.value(QStringLiteral("id")); id.isString() && !id.toString().isEmpty())
+        c.id = id.toString();
     for (const QJsonValue& t : data.value(QStringLiteral("turns")).toArray()) {
         const QJsonObject turn = t.toObject();
         // Comme la 2.1 : un échange sans demande est écarté.
@@ -134,8 +135,7 @@ void ChatStore::save(const std::shared_ptr<Conversation>& conversation) {
 }
 
 void ChatStore::remove(const QString& id) {
-    std::erase_if(m_conversations, [&](const auto& c) { return c->id == id; });
-    write();
+    if (std::erase_if(m_conversations, [&](const auto& c) { return c->id == id; }) > 0) write();
 }
 
 void ChatStore::clear() {

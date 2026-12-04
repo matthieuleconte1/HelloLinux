@@ -35,6 +35,9 @@ public:
     virtual QString terminalName() const = 0;
     virtual void openPath(const QString& path) = 0;
     virtual void copy(const QString& text) = 0;
+    // Portails XDG (sélecteur de fichiers, capture) ; remplaçables dans les tests.
+    virtual void pickFiles(const QString& title, std::function<void(std::vector<Attachment>)> done);
+    virtual void captureScreen(std::function<void(std::vector<Attachment>)> done);
 };
 
 // Dépendances d'une demande, possédées par le service de l'agent.
@@ -85,6 +88,8 @@ public:
     void cancel();
     // Reprend la session du niveau 2 dans le terminal, avec le fournisseur qui l'a menée.
     void continueInTerminal();
+    // Réduit les délais de budget et d'escalade SIGKILL pour les tests unitaires.
+    void setTimeoutsForTest(int budgetMs, int killAfterMs);
 
     const QString& request() const { return m_request; }
     int level() const { return m_level; }
@@ -118,7 +123,7 @@ private:
     void stream(const QStringList& args, bool showText, std::optional<int> budget, Finish finish);
     void launch(const QStringList& args, std::optional<int> budget, Finish then);
     void readLines();
-    void processFinished(int code, QProcess::ExitStatus status);
+    void processFinished(QProcess* process, int code, QProcess::ExitStatus status);
 
     AgentDeps& m_deps;
     QString m_request;
@@ -140,7 +145,10 @@ private:
     // Processus en cours.
     QPointer<QProcess> m_process;
     QTimer m_budget;
+    bool m_cancelled = false;
     bool m_timedOut = false;
+    std::optional<int> m_budgetOverrideMs;
+    int m_killAfterMs = 3000;
     QByteArray m_pending;
     QByteArray m_collected;
     QByteArray m_errors;

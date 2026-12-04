@@ -5,6 +5,10 @@
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <array>
+#include <csignal>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
 
 #include "agent/engines.hpp"
 #include "core/settings.hpp"
@@ -32,6 +36,28 @@ QString workdir(const Settings& settings) {
 
 bool kde() {
     return qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QLatin1String("KDE"));
+}
+
+// Envoie `sig` à tout le groupe du processus enfant (tant que QProcess ne l'a pas encore récolté).
+void signalProcessGroup(QProcess* process, int sig) {
+    if (!process || process->state() == QProcess::NotRunning) return;
+#ifdef Q_OS_UNIX
+    const qint64 pid = process->processId();
+    if (pid > 0 && ::kill(-static_cast<pid_t>(pid), sig) == 0) return;
+#endif
+    if (sig == SIGKILL)
+        process->kill();
+    else
+        process->terminate();
+}
+
+void stopProcessGroup(QProcess* process, int killAfterMs) {
+    if (!process || process->state() == QProcess::NotRunning) return;
+    signalProcessGroup(process, SIGTERM);
+    QPointer<QProcess> guard(process);
+    QTimer::singleShot(killAfterMs, process, [guard] {
+        if (guard && guard->state() != QProcess::NotRunning) signalProcessGroup(guard, SIGKILL);
+    });
 }
 
 } // namespace
@@ -165,13 +191,20 @@ AgentRun::AgentRun(AgentDeps& deps, QString request, int level, std::vector<Atta
 }
 
 AgentRun::~AgentRun() {
-    if (m_process) {
-        m_process->disconnect(this);
-        if (m_process->state() != QProcess::NotRunning) {
-            m_process->kill();
-            m_process->waitForFinished(1000);
+    m_budget.stop();
+    m_process = nullptr;
+    for (QProcess* process : findChildren<QProcess*>()) {
+        process->disconnect(this);
+        if (process->state() != QProcess::NotRunning) {
+            signalProcessGroup(process, SIGKILL);
+            process->waitForFinished(1000);
         }
     }
+}
+
+void AgentRun::setTimeoutsForTest(int budgetMs, int killAfterMs) {
+    m_budgetOverrideMs = budgetMs;
+    m_killAfterMs = killAfterMs;
 }
 
 AgentRun* AgentRun::restoring(AgentDeps& deps, std::shared_ptr<Conversation> conversation, QObject* parent) {
@@ -419,20 +452,30 @@ void AgentRun::launch(const QStringList& args, std::optional<int> budget, Finish
         set(Phase::Failed, engineTitle(m_engine) + QStringLiteral(" introuvable dans le PATH."));
         return;
     }
-    // Le processus précédent (routeur) n'a plus voix au chapitre.
+    // Le processus précédent (routeur) n'a plus voix au chapitre : on le détache et on l'arrête proprement.
     if (m_process) {
-        m_process->disconnect(this);
-        connect(m_process, &QProcess::finished, m_process, &QObject::deleteLater);
-        if (m_process->state() == QProcess::NotRunning) m_process->deleteLater();
+        QProcess* old = m_process;
+        m_process = nullptr;
+        old->disconnect(this);
+        if (old->state() == QProcess::NotRunning) {
+            old->deleteLater();
+        } else {
+            connect(old, &QProcess::finished, old, &QObject::deleteLater);
+            stopProcessGroup(old, m_killAfterMs);
+        }
     }
     m_then = std::move(then);
     m_pending.clear();
     m_collected.clear();
     m_errors.clear();
+    m_cancelled = false;
     m_timedOut = false;
 
     auto* process = new QProcess(this);
     m_process = process;
+#ifdef Q_OS_UNIX
+    process->setChildProcessModifier([] { ::setpgid(0, 0); });
+#endif
     QProcessEnvironment env = launch_env::cleaned(QProcessEnvironment::systemEnvironment());
     env.insert(QStringLiteral("PATH"), m_deps.catalog.userPath());
     env.insert(QStringLiteral("NO_COLOR"), QStringLiteral("1"));
@@ -441,23 +484,33 @@ void AgentRun::launch(const QStringList& args, std::optional<int> budget, Finish
     process->setStandardInputFile(QProcess::nullDevice());
     connect(process, &QProcess::readyReadStandardOutput, this, &AgentRun::readLines);
     // stderr lu à part : un outil bavard ne doit pas bloquer sur un tuyau plein.
-    connect(process, &QProcess::readyReadStandardError, this,
-            [this, process] { m_errors += process->readAllStandardError(); });
-    connect(process, &QProcess::finished, this, &AgentRun::processFinished);
+    connect(process, &QProcess::readyReadStandardError, this, [this, process] {
+        if (process == m_process) m_errors += process->readAllStandardError();
+    });
+    connect(process, &QProcess::finished, this, [this, process](int code, QProcess::ExitStatus status) {
+        processFinished(process, code, status);
+    });
     connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart || process != m_process) return;
+        m_process = nullptr;
         process->deleteLater();
         if (isThinking()) set(Phase::Failed, process->errorString());
     });
-    if (budget) {
+    const std::optional<int> budgetMs =
+        m_budgetOverrideMs ? m_budgetOverrideMs : (budget ? std::optional(*budget * 1000) : std::nullopt);
+    if (budgetMs) {
         m_budget.disconnect();
         connect(&m_budget, &QTimer::timeout, this, [this] {
-            if (m_process && m_process->state() != QProcess::NotRunning) {
-                m_timedOut = true;
-                m_process->terminate();
+            if (!isThinking()) return;
+            m_timedOut = true;
+            m_onLine = nullptr;
+            if (!m_process || m_process->state() == QProcess::NotRunning) {
+                set(Phase::Failed, QStringLiteral("Trop long : arrêté."));
+                return;
             }
+            stopProcessGroup(m_process, m_killAfterMs);
         });
-        m_budget.start(*budget * 1000);
+        m_budget.start(*budgetMs);
     } else {
         m_budget.stop();
     }
@@ -465,7 +518,7 @@ void AgentRun::launch(const QStringList& args, std::optional<int> budget, Finish
 }
 
 void AgentRun::readLines() {
-    if (!m_process) return;
+    if (!m_process || m_cancelled || m_timedOut) return;
     const QByteArray chunk = m_process->readAllStandardOutput();
     m_collected += chunk;
     m_pending += chunk;
@@ -475,33 +528,43 @@ void AgentRun::readLines() {
         m_pending.remove(0, nl + 1);
         // Copie : le traitement peut lancer un autre processus et remplacer m_onLine.
         if (const auto onLine = m_onLine) onLine(line);
-        if (!m_process) return;
+        if (!m_process || m_cancelled || m_timedOut) return;
     }
 }
 
-void AgentRun::processFinished(int code, QProcess::ExitStatus status) {
-    QProcess* process = m_process;
-    if (!process) return;
-    readLines();
-    if (!m_pending.isEmpty()) {
-        const QString line = QString::fromUtf8(m_pending);
-        m_pending.clear();
-        if (const auto onLine = m_onLine) onLine(line);
+void AgentRun::processFinished(QProcess* process, int code, QProcess::ExitStatus status) {
+    if (!process || process != m_process) return;
+    if (!m_cancelled && !m_timedOut) {
+        readLines();
+        // Un nouveau processus a pu être lancé pendant la lecture (le routeur a choisi le niveau 2).
+        if (process != m_process) return;
+        if (!m_pending.isEmpty()) {
+            const QString line = QString::fromUtf8(m_pending);
+            m_pending.clear();
+            if (const auto onLine = m_onLine) onLine(line);
+            if (process != m_process) return;
+        }
     }
     m_errors += process->readAllStandardError();
-    // Un nouveau processus a pu être lancé pendant la lecture (le routeur a choisi le niveau 2).
-    if (process != m_process) return;
     m_process = nullptr;
     process->deleteLater();
     m_budget.stop();
     m_onLine = nullptr;
     if (!isThinking()) return;
+    if (m_cancelled) {
+        set(Phase::Failed, QStringLiteral("Annulé."));
+        return;
+    }
+    if (m_timedOut) {
+        set(Phase::Failed, QStringLiteral("Trop long : arrêté."));
+        return;
+    }
     const QString text = QString::fromUtf8(m_collected).trimmed();
     if (status == QProcess::NormalExit && code == 0 && !text.isEmpty()) {
         const Finish then = m_then;
         then(text);
     } else if (status == QProcess::CrashExit) {
-        set(Phase::Failed, m_timedOut ? QStringLiteral("Trop long : arrêté.") : QStringLiteral("Annulé."));
+        set(Phase::Failed, QStringLiteral("Annulé."));
     } else {
         const QStringList detail = QString::fromUtf8(m_errors).trimmed().split(u'\n');
         const QString tail = detail.mid(std::max<qsizetype>(0, detail.size() - STDERR_TAIL)).join(u'\n');
@@ -513,11 +576,15 @@ void AgentRun::processFinished(int code, QProcess::ExitStatus status) {
 }
 
 void AgentRun::cancel() {
-    if (!m_process || m_process->state() == QProcess::NotRunning) return;
-    m_process->terminate();
-    QTimer::singleShot(KILL_AFTER_MS, m_process, [process = m_process] {
-        if (process && process->state() != QProcess::NotRunning) process->kill();
-    });
+    if (!isThinking()) return;
+    m_cancelled = true;
+    m_budget.stop();
+    m_onLine = nullptr;
+    if (!m_process || m_process->state() == QProcess::NotRunning) {
+        set(Phase::Failed, QStringLiteral("Annulé."));
+        return;
+    }
+    stopProcessGroup(m_process, m_killAfterMs);
 }
 
 } // namespace hello::agent

@@ -2,72 +2,21 @@
 
 #include <QCoreApplication>
 #include <QDBusConnection>
-#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#include <QDesktopServices>
-#include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QProcess>
 #include <QRandomGenerator>
-#include <QStandardPaths>
 #include <QUrl>
-#include <array>
 
+#include "core/desktop_actions.hpp"
 #include "core/launcher_model.hpp"
-#include "core/settings.hpp"
+#include "system/notifications.hpp"
 
 namespace hello::agent {
 
 namespace {
 
-// (commande, nom, gabarit : {dir} et {argv} remplacés), comme desktop.py:TERMINALS.
-struct Terminal {
-    const char* command;
-    const char* name;
-    std::array<const char*, 6> args;
-};
-
-constexpr auto TERMINALS = std::to_array<Terminal>({
-    {"ghostty", "Ghostty", {"--working-directory={dir}", "-e", "{argv}"}},
-    {"kitty", "kitty", {"--directory", "{dir}", "{argv}"}},
-    {"wezterm", "WezTerm", {"start", "--cwd", "{dir}", "--", "{argv}"}},
-    {"alacritty", "Alacritty", {"--working-directory", "{dir}", "-e", "{argv}"}},
-    {"foot", "foot", {"-D", "{dir}", "{argv}"}},
-    {"konsole", "Konsole", {"--workdir", "{dir}", "-e", "{argv}"}},
-    {"gnome-terminal", "Terminal GNOME", {"--working-directory={dir}", "--", "{argv}"}},
-    {"ptyxis", "Ptyxis", {"--new-window", "--working-directory={dir}", "--", "{argv}"}},
-    {"xfce4-terminal", "Terminal Xfce", {"--working-directory={dir}", "-x", "{argv}"}},
-    {"xterm", "XTerm", {"-e", "{argv}"}},
-});
-
-const Terminal& chosenTerminal(const Settings& settings) {
-    const QString wanted = settings.value(QStringLiteral("terminal")).toString();
-    const Terminal* first = nullptr;
-    for (const Terminal& t : TERMINALS) {
-        if (QStandardPaths::findExecutable(QString::fromLatin1(t.command)).isEmpty()) continue;
-        if (wanted == QLatin1String(t.command)) return t;
-        if (!first) first = &t;
-    }
-    return first ? *first : TERMINALS.back();
-}
-
-QString userShell() {
-    QString sh = qEnvironmentVariable("SHELL");
-    if (sh.isEmpty()) sh = QStandardPaths::findExecutable(QStringLiteral("zsh"));
-    return sh.isEmpty() ? QStringLiteral("/bin/bash") : sh;
-}
-
-QString quote(const QString& s) {
-    QString out = s;
-    out.replace(u'\'', QStringLiteral("'\"'\"'"));
-    return u'\'' + out + u'\'';
-}
-
-constexpr auto NOTIFICATIONS = "org.freedesktop.Notifications";
-constexpr auto NOTIFICATIONS_PATH = "/org/freedesktop/Notifications";
 constexpr auto PORTAL = "org.freedesktop.portal.Desktop";
 constexpr auto PORTAL_PATH = "/org/freedesktop/portal/desktop";
 
@@ -78,82 +27,39 @@ QString pathFromUri(const QString& uri) {
 
 } // namespace
 
-// MARK: - Bureau
+// MARK: - Bureau et notifications
 
-DefaultDesktop::DefaultDesktop(Settings& settings, LauncherModel& launcher)
-    : m_settings(settings), m_launcher(launcher) {}
-
-void DefaultDesktop::runInTerminal(const QString& command, const QString& directory) {
-    const QString sh = userShell();
-    const QStringList argv =
-        command.isEmpty()
-            ? QStringList{sh, QStringLiteral("-l")}
-            : QStringList{sh, QStringLiteral("-lic"),
-                          command + QStringLiteral("; exec ") + quote(sh) + QStringLiteral(" -l")};
-    const Terminal& terminal = chosenTerminal(m_settings);
-    QStringList args;
-    for (const char* part : terminal.args) {
-        if (!part) break;
-        if (qstrcmp(part, "{argv}") == 0)
-            args += argv;
-        else
-            args.append(QString::fromLatin1(part).replace(QStringLiteral("{dir}"), directory));
-    }
-    if (QProcess::startDetached(QString::fromLatin1(terminal.command), args, directory)) return;
-    // Dernier recours : xdg-terminal-exec (standard en cours d'adoption).
-    QProcess::startDetached(QStringLiteral("xdg-terminal-exec"), argv, directory);
+void AgentDesktop::pickFiles(const QString& title, std::function<void(std::vector<Attachment>)> done) {
+    agent::pickFiles(title, std::move(done));
 }
 
-QString DefaultDesktop::terminalName() const {
-    return QString::fromUtf8(chosenTerminal(m_settings).name);
+void AgentDesktop::captureScreen(std::function<void(std::vector<Attachment>)> done) {
+    agent::captureScreen(std::move(done));
 }
 
-void DefaultDesktop::openPath(const QString& path) {
-    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+CoreDesktop::CoreDesktop(DesktopActions& desktop, LauncherModel& launcher)
+    : m_desktop(desktop), m_launcher(launcher) {}
+
+void CoreDesktop::runInTerminal(const QString& command, const QString& directory) {
+    m_desktop.runInTerminal(command.isEmpty() ? std::nullopt : std::optional<QString>(command), directory);
 }
 
-void DefaultDesktop::copy(const QString& text) {
+QString CoreDesktop::terminalName() const {
+    return m_desktop.terminalName();
+}
+
+void CoreDesktop::openPath(const QString& path) {
+    m_desktop.openPath(path);
+}
+
+void CoreDesktop::copy(const QString& text) {
     emit m_launcher.copyRequested(text);
 }
 
-// MARK: - Notifications
+SystemNotifier::SystemNotifier(Notifications& notifications) : m_notifications(notifications) {}
 
-DBusNotifier::DBusNotifier(QObject* parent) : QObject(parent) {
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    bus.connect(QString::fromLatin1(NOTIFICATIONS), QString::fromLatin1(NOTIFICATIONS_PATH),
-                QString::fromLatin1(NOTIFICATIONS), QStringLiteral("ActionInvoked"), this,
-                SLOT(actionInvoked(uint, QString)));
-    bus.connect(QString::fromLatin1(NOTIFICATIONS), QString::fromLatin1(NOTIFICATIONS_PATH),
-                QString::fromLatin1(NOTIFICATIONS), QStringLiteral("NotificationClosed"), this,
-                SLOT(closed(uint, uint)));
-}
-
-void DBusNotifier::notify(const QString& title, const QString& body, std::function<void()> activated) {
-    QDBusMessage message = QDBusMessage::createMethodCall(
-        QString::fromLatin1(NOTIFICATIONS), QString::fromLatin1(NOTIFICATIONS_PATH),
-        QString::fromLatin1(NOTIFICATIONS), QStringLiteral("Notify"));
-    const QVariantMap hints{{QStringLiteral("desktop-entry"), QStringLiteral(APP_ID)}};
-    message << QStringLiteral("Hello") << uint{0} << QStringLiteral(APP_ID) << title << body
-            << QStringList{QStringLiteral("default"), QStringLiteral("Ouvrir")} << hints << int{-1};
-    auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, activated = std::move(activated)](QDBusPendingCallWatcher* call) {
-                const QDBusPendingReply<uint> reply = *call;
-                if (reply.isValid() && activated) m_pending[reply.value()] = activated;
-                call->deleteLater();
-            });
-}
-
-void DBusNotifier::actionInvoked(uint id, const QString& key) {
-    const auto it = m_pending.find(id);
-    if (it == m_pending.end() || key != u"default") return;
-    const auto activated = it->second;
-    m_pending.erase(it);
-    activated();
-}
-
-void DBusNotifier::closed(uint id, uint) {
-    m_pending.erase(id);
+void SystemNotifier::notify(const QString& title, const QString& body, std::function<void()> activated) {
+    m_notifications.notify(title, body, std::move(activated));
 }
 
 // MARK: - Portails

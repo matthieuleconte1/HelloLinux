@@ -147,6 +147,11 @@ public:
     void leave();
     // Appelé par AgentMode::onLeave() lorsque LauncherModel quitte le mode « agent ».
     void onModeLeave();
+    // Visibilité du panneau (pilotée par WindowController ou par requestHide/requestShow).
+    void setPresented(bool presented);
+    bool unseenResult() const { return m_unseenResult; }
+    // L'IA travaille ou a fini sans qu'on ait revu sa réponse : rouvrir Hello y revient.
+    bool inBackground() const;
 
     // Propriétés de la vue.
     QVariantList attachmentList() const;
@@ -172,6 +177,7 @@ public:
 
 private:
     void attachRun(AgentRun* run);
+    void detachRun(bool cancelRunning);
     void runFinished(AgentRun* run);
     void escape();
     void runSlash(const QString& name, const QString& args);
@@ -195,6 +201,8 @@ private:
     QTimer m_hideTimer;
     // Hello est affiché (une fin pendant qu'il est masqué déclenche une notification).
     bool m_presented = true;
+    // L'IA a fini pendant que Hello était masqué : la prochaine ouverture montre sa réponse.
+    bool m_unseenResult = false;
     QPointer<AgentMode> m_mode;
     QPointer<ChatsMode> m_chatsMode;
     AgentRun::Phase m_shownPhase = AgentRun::Phase::Thinking;

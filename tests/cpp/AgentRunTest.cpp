@@ -3,6 +3,8 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <cerrno>
+#include <csignal>
 #include <memory>
 
 #include "agent/agent_run.hpp"
@@ -321,6 +323,140 @@ private slots:
         m_catalog->setBinary(QStringLiteral("claude"), QStringLiteral("/bin/true"));
         run->continueInTerminal();
         QCOMPARE(m_desktop->terminal, QStringList{QStringLiteral("claude --resume s2")});
+    }
+
+    // Important 1 : un moteur qui attrape SIGTERM et sort avec code 0 ou 143 doit rester « Annulé. ».
+    void cancelTrappingSigtermStillFailsAsCancelled() {
+        useEngine(QStringLiteral("claude"),
+                  script("trap 'printf \"%s\\n\" "
+                         "\"{\\\"type\\\":\\\"result\\\",\\\"result\\\":\\\"partiel\\\"}\"; exit 0' TERM\n"
+                         "printf '%s\\n' "
+                         "'{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{"
+                         "\"type\":\"text_delta\",\"text\":\"Début\"}}}'\n"
+                         "sleep 30 &\n"
+                         "wait $!\n"));
+        QObject owner;
+        auto* run = new AgentRun(*m_deps, QStringLiteral("long"), 2, {}, nullptr, &owner);
+        run->start();
+        QTRY_COMPARE_WITH_TIMEOUT(run->phase(), AgentRun::Phase::Streaming, 5000);
+        run->cancel();
+        QVERIFY(waitFinished(*run));
+        QCOMPARE(run->phase(), AgentRun::Phase::Failed);
+        QCOMPARE(run->text(), QStringLiteral("Annulé."));
+        QVERIFY(run->conversation()->turns.empty());
+        QVERIFY(m_chats->conversations().empty());
+
+        useEngine(QStringLiteral("claude"),
+                  script("trap 'echo bruit >&2; exit 143' TERM\n"
+                         "printf '%s\\n' "
+                         "'{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{"
+                         "\"type\":\"text_delta\",\"text\":\"Début\"}}}'\n"
+                         "sleep 30 &\n"
+                         "wait $!\n"));
+        auto* run143 = new AgentRun(*m_deps, QStringLiteral("long2"), 2, {}, nullptr, &owner);
+        run143->start();
+        QTRY_COMPARE_WITH_TIMEOUT(run143->phase(), AgentRun::Phase::Streaming, 5000);
+        run143->cancel();
+        QVERIFY(waitFinished(*run143));
+        QCOMPARE(run143->phase(), AgentRun::Phase::Failed);
+        QCOMPARE(run143->text(), QStringLiteral("Annulé."));
+    }
+
+    // Important 1 : cancel() nettoie tout le groupe de processus (petits-enfants inclus).
+    void cancelCleansUpGrandchildProcessGroup() {
+        const auto processGoneOrZombie = [](pid_t pid) {
+            if (::kill(pid, 0) == -1 && errno == ESRCH) return true;
+            QFile status(QStringLiteral("/proc/%1/status").arg(pid));
+            if (!status.open(QIODevice::ReadOnly)) return true;
+            return status.readAll().contains("\nState:\tZ");
+        };
+        const QString pidFile = m_dir.filePath(QStringLiteral("grandchild.pid"));
+        useEngine(QStringLiteral("claude"),
+                  script("sleep 30 &\n"
+                         "echo $! > \"" +
+                         pidFile.toUtf8() +
+                         "\"\n"
+                         "printf '%s\\n' "
+                         "'{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{"
+                         "\"type\":\"text_delta\",\"text\":\"En cours\"}}}'\n"
+                         "wait\n"));
+        QObject owner;
+        auto* run = new AgentRun(*m_deps, QStringLiteral("grandchild"), 2, {}, nullptr, &owner);
+        run->start();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(pidFile), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(run->phase(), AgentRun::Phase::Streaming, 5000);
+        QFile f(pidFile);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const pid_t childPid = static_cast<pid_t>(QString::fromUtf8(f.readAll()).trimmed().toLongLong());
+        QVERIFY(childPid > 0);
+        QVERIFY(!processGoneOrZombie(childPid));
+        QElapsedTimer timer;
+        timer.start();
+        run->cancel();
+        QVERIFY(waitFinished(*run));
+        QVERIFY(timer.elapsed() < 5000);
+        QCOMPARE(run->phase(), AgentRun::Phase::Failed);
+        QCOMPARE(run->text(), QStringLiteral("Annulé."));
+        QTRY_VERIFY_WITH_TIMEOUT(processGoneOrZombie(childPid), 5000);
+    }
+
+    // Important 1 : dépassement du budget + escalade SIGKILL si le moteur ignore SIGTERM.
+    void budgetTimeoutStopsAndEscalatesToSigkill() {
+        useEngine(QStringLiteral("claude"),
+                  script("trap '' TERM\n"
+                         "printf '%s\\n' "
+                         "'{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{"
+                         "\"type\":\"text_delta\",\"text\":\"Trop long\"}}}'\n"
+                         "exec sleep 30\n"));
+        QObject owner;
+        auto* run = new AgentRun(*m_deps, QStringLiteral("lent"), 2, {}, nullptr, &owner);
+        run->setTimeoutsForTest(150, 150);
+        QElapsedTimer timer;
+        timer.start();
+        run->start();
+        QVERIFY(waitFinished(*run));
+        QVERIFY(timer.elapsed() < 5000);
+        QCOMPARE(run->phase(), AgentRun::Phase::Failed);
+        QCOMPARE(run->text(), QStringLiteral("Trop long : arrêté."));
+        QVERIFY(run->conversation()->turns.empty());
+        QVERIFY(m_chats->conversations().empty());
+    }
+
+    // Important 1 : transition routeur en flux (Codex) -> niveau 2 sans polluer stderr ni laisser d'enfant.
+    void streamingRouterTransitionDoesNotClobberWorkStderr() {
+        useEngine(QStringLiteral("codex"), script("case \"$*\" in\n"
+                                                  "  *read-only*)\n"
+                                                  "    echo \"bruit routeur\" >&2\n"
+                                                  "    printf '%s\\n' "
+                                                  "'{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_"
+                                                  "message\",\"text\":\"WORK: fais le travail\"}}'\n"
+                                                  "    printf '%s\\n' '{\"type\":\"turn.completed\"}'\n"
+                                                  "    exit 0\n"
+                                                  "    ;;\n"
+                                                  "  *)\n"
+                                                  "    exit 1\n"
+                                                  "    ;;\n"
+                                                  "esac\n"));
+        QObject owner;
+        auto* run = new AgentRun(*m_deps, QStringLiteral("test"), 1, {}, nullptr, &owner);
+        run->start();
+        QVERIFY(waitFinished(*run));
+        QCOMPARE(run->phase(), AgentRun::Phase::Failed);
+        QCOMPARE(run->text(), QStringLiteral("Codex a quitté avec le code 1."));
+    }
+
+    // Important 1 : détruire AgentRun en cours d'exécution ne provoque ni plantage ni avertissement Qt.
+    void destroyWhileRunningDoesNotWarn() {
+        useEngine(QStringLiteral("claude"),
+                  script("printf '%s\\n' "
+                         "'{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{"
+                         "\"type\":\"text_delta\",\"text\":\"Début\"}}}'\n"
+                         "exec sleep 30\n"));
+        auto run = std::make_unique<AgentRun>(*m_deps, QStringLiteral("long"), 2);
+        run->start();
+        QTRY_COMPARE_WITH_TIMEOUT(run->phase(), AgentRun::Phase::Streaming, 5000);
+        run.reset();
+        QCoreApplication::processEvents();
     }
 };
 
