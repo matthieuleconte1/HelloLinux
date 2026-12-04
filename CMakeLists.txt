@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
 project(hello VERSION 3.0.0 LANGUAGES C CXX)
 
-set(HELLO_VERSION "3.0.0-beta.1")
+# Seule source de la version : le fichier VERSION (relu par packaging/bundle.sh et install.sh).
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" HELLO_VERSION LIMIT_COUNT 1)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

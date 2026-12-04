@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 #include <QStringView>
 #include <QTimer>
 #include <QUrl>
@@ -70,6 +71,10 @@ public:
     // Vérifie l'archive décompressée dans `extracted` et la place dans appDir/<version>.
     static std::expected<QString, QString> stage(const QString& extracted, const QString& version,
                                                  const QString& appDir);
+    // Contrôle de la liste des entrées avant extraction (`verbose` : tar -tvzf, `names` : tar -tzf) :
+    // première entrée qui n'est pas un fichier ou un dossier, chemin absolu ou contenant « .. » ; listes
+    // incohérentes.
+    static std::optional<QString> refusedListing(QStringView verbose, QStringView names);
     // Au démarrage : {from, to, page} laissé par la version précédente, lu une seule fois.
     static std::optional<QJsonObject> arrived(const QString& markerPath, const QString& currentVersion);
 
@@ -93,7 +98,11 @@ public:
     QString error() const { return m_error; }
     double progress() const { return m_progress; }
     const std::optional<Release>& pending() const { return m_pending; }
+    // Une vérification, un téléchargement ou une installation est en cours (pas l'occupation de Hello :
+    // ready()).
     bool busy() const;
+    // Rien n'occupe Hello (panneau fermé, IA au repos…) : l'installation automatique peut partir.
+    bool ready() const;
     QString currentVersion() const { return m_config.currentVersion; }
 
     // En tête des suggestions quand une mise à jour attend (model.py:update_item).
@@ -105,9 +114,10 @@ signals:
 private:
     void setState(State state, const QString& error = {});
     void installWhenReady();
-    bool ready() const;
     void downloaded(QNetworkReply* reply, std::shared_ptr<QTemporaryDir> work, Release release);
     void extracted(std::shared_ptr<QTemporaryDir> work, Release release, bool ok);
+    // tar en processus séparé, sans bloquer : `done` reçoit la réussite et la sortie standard.
+    void runTar(const QStringList& arguments, std::function<void(bool ok, QString out)> done);
     bool swap(const QString& folder, const Release& release);
 
     Settings& m_settings;

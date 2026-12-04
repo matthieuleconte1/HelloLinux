@@ -14,6 +14,7 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <array>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -97,6 +98,24 @@ void makeExecutable(const QString& path) {
     ::close(fd);
 }
 
+// HELLO_UPDATE_RELEASES_URL : API des releases de remplacement pour l'essai de migration local
+// (scripts/test-migration.sh). L'archive téléchargée est exécutée par install.sh : seule une adresse http(s)
+// de la boucle locale est acceptée, toute autre valeur est ignorée.
+std::optional<QUrl> releasesOverride() {
+    const QString value = qEnvironmentVariable("HELLO_UPDATE_RELEASES_URL");
+    if (value.isEmpty()) return std::nullopt;
+    const QUrl url(value, QUrl::StrictMode);
+    static const auto LOOPBACK = std::to_array<QLatin1StringView>(
+        {QLatin1StringView("127.0.0.1"), QLatin1StringView("::1"), QLatin1StringView("localhost")});
+    const bool web = url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https");
+    if (!url.isValid() || !web || !std::ranges::contains(LOOPBACK, url.host().toLower())) {
+        qWarning("HELLO_UPDATE_RELEASES_URL ignorée : seule une adresse de la boucle locale est acceptée.");
+        return std::nullopt;
+    }
+    qWarning("HELLO_UPDATE_RELEASES_URL : releases lues sur %s", qPrintable(url.toDisplayString()));
+    return url;
+}
+
 // État d'un téléchargement : dossier de travail (dans app/, pour un simple renommage à la fin) et archive.
 struct Download {
     std::shared_ptr<QTemporaryDir> work;
@@ -137,8 +156,9 @@ Updater::~Updater() = default;
 
 UpdaterConfig Updater::defaultConfig() {
     return UpdaterConfig{
-        .releasesUrl = QUrl(QStringLiteral("https://api.github.com/repos/%1/releases?per_page=15")
-                                .arg(QString::fromLatin1(REPO))),
+        .releasesUrl = releasesOverride().value_or(
+            QUrl(QStringLiteral("https://api.github.com/repos/%1/releases?per_page=15")
+                     .arg(QString::fromLatin1(REPO)))),
         .appDir = Paths::dataDir() + QStringLiteral("/app"),
         .markerPath = Paths::dataDir() + QStringLiteral("/updated.json"),
         .currentVersion = QStringLiteral(HELLO_VERSION),
@@ -167,6 +187,26 @@ std::optional<Release> Updater::newest(const QJsonDocument& releases, bool prere
             if (a.value(QLatin1String("name")).toString() == wanted && !url.isEmpty())
                 return Release{version, release.value(QLatin1String("body")).toString(), url, page};
         }
+    }
+    return std::nullopt;
+}
+
+std::optional<QString> Updater::refusedListing(QStringView verbose, QStringView names) {
+    const auto lines = [](QStringView text) {
+        std::vector<QStringView> out;
+        for (QStringView line : text.split(u'\n'))
+            if (!line.isEmpty()) out.emplace_back(line);
+        return out;
+    };
+    const std::vector<QStringView> types = lines(verbose);
+    const std::vector<QStringView> paths = lines(names);
+    if (types.size() != paths.size()) return paths.empty() ? QStringLiteral("?") : paths.front().toString();
+    for (std::size_t i = 0; i < paths.size(); ++i) {
+        const QStringView path = paths[i];
+        const QChar type = types[i].front();
+        const bool escapes =
+            std::ranges::any_of(path.split(u'/'), [](QStringView part) { return part == u".."; });
+        if ((type != u'-' && type != u'd') || path.startsWith(u'/') || escapes) return path.toString();
     }
     return std::nullopt;
 }
@@ -371,22 +411,46 @@ void Updater::install() {
 
 void Updater::downloaded(QNetworkReply*, std::shared_ptr<QTemporaryDir> work, Release release) {
     setState(State::Installing);
+    const QString archive = work->filePath(assetName(release.version));
     const QString staged = work->filePath(QStringLiteral("staged"));
-    QDir().mkpath(staged);
+    // La liste des entrées est contrôlée avant d'extraire : un lien suivi d'un fichier écrit à travers lui
+    // n'atteint jamais le disque (refusedEntry ne voit l'arbre qu'une fois extrait).
+    runTar({QStringLiteral("-tvzf"), archive},
+           [this, work, release, archive, staged](bool ok, QString verbose) {
+               if (!ok) return extracted(work, release, false);
+               runTar({QStringLiteral("-tzf"), archive}, [this, work, release, archive, staged,
+                                                          verbose](bool ok, QString names) {
+                   if (!ok) return extracted(work, release, false);
+                   if (const auto refused = refusedListing(verbose, names)) {
+                       work->remove();
+                       setState(State::Failed,
+                                QStringLiteral("L'archive contient un élément refusé : %1.").arg(*refused));
+                       return;
+                   }
+                   QDir().mkpath(staged);
+                   runTar({QStringLiteral("-xzf"), archive, QStringLiteral("-C"), staged,
+                           QStringLiteral("--no-same-owner"), QStringLiteral("--no-same-permissions")},
+                          [this, work, release](bool ok, QString) { extracted(work, release, ok); });
+               });
+           });
+}
+
+void Updater::runTar(const QStringList& arguments, std::function<void(bool ok, QString out)> done) {
     auto* tar = new QProcess(this);
     tar->setProgram(QStringLiteral("tar"));
-    tar->setArguments({QStringLiteral("-xzf"), work->filePath(assetName(release.version)),
-                       QStringLiteral("-C"), staged, QStringLiteral("--no-same-owner"),
-                       QStringLiteral("--no-same-permissions")});
-    connect(tar, &QProcess::finished, this,
-            [this, tar, work, release](int code, QProcess::ExitStatus status) {
-                tar->deleteLater();
-                extracted(work, release, status == QProcess::NormalExit && code == 0);
-            });
-    connect(tar, &QProcess::errorOccurred, this, [this, tar, work, release](QProcess::ProcessError error) {
+    tar->setArguments(arguments);
+    tar->setStandardInputFile(QProcess::nullDevice());
+    tar->setStandardErrorFile(QProcess::nullDevice());
+    auto finish = std::make_shared<std::function<void(bool, QString)>>(std::move(done));
+    connect(tar, &QProcess::finished, this, [tar, finish](int code, QProcess::ExitStatus status) {
+        tar->deleteLater();
+        const bool ok = status == QProcess::NormalExit && code == 0;
+        (*finish)(ok, ok ? QString::fromUtf8(tar->readAllStandardOutput()) : QString());
+    });
+    connect(tar, &QProcess::errorOccurred, this, [tar, finish](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart) return;
         tar->deleteLater();
-        extracted(work, release, false);
+        (*finish)(false, {});
     });
     tar->start();
 }
