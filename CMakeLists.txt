@@ -159,6 +159,15 @@ add_library(hello_lib STATIC
   src/system/tray.cpp
   src/system/updater.cpp
   src/system/window_controller.cpp
+  src/agent/event_parser.cpp
+  src/agent/confirm.cpp
+  src/agent/context.cpp
+  src/agent/engines.cpp
+  src/agent/chat_store.cpp
+  src/agent/agent_run.cpp
+  src/agent/agent_desktop.cpp
+  src/agent/agent_mode.cpp
+  src/agent/chats_mode.cpp
   src/register.cpp
   ${HELLO_WAYLAND_PROTO_SRCS}
 )

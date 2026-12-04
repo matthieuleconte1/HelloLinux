@@ -1,5 +1,6 @@
 #include "register.hpp"
 
+#include "agent/agent_mode.hpp"
 #include "features/clipboard/clipboard_mode.hpp"
 #include "features/colors/color_mode.hpp"
 #include "features/emoji/emoji_mode.hpp"
@@ -26,6 +27,7 @@ void registerAll(ApplicationContext& ctx) {
     registerEmoji(ctx);
     registerColors(ctx);
     registerSystem(ctx);
+    registerAgent(ctx);
 }
 
 } // namespace hello

@@ -57,6 +57,7 @@ Item {
 
             Image {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: source.toString() !== ""
                 width: Theme.glyphSize * 0.8
                 height: width
                 sourceSize: Qt.size(width * 2, height * 2)
@@ -73,7 +74,7 @@ Item {
 
             Keycap {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "↵"
+                text: footer.primary?.shortcut ?? "↵"
             }
 
             Rectangle {

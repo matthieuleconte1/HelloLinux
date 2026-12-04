@@ -29,4 +29,6 @@ qt_add_qml_module(hello_qml
     features/ClipboardView.qml
     features/EmojiGrid.qml
     features/ColorView.qml
+    agent/AgentView.qml
+    agent/Attachment.qml
 )

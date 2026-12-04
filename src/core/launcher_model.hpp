@@ -6,6 +6,7 @@
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
+#include <functional>
 #include <vector>
 
 #include "core/item_model.hpp"
@@ -43,12 +44,15 @@ public:
     Q_INVOKABLE void enter(const QString& mode);
     // false si déjà à la racine avec une requête vide : le panneau se ferme.
     Q_INVOKABLE bool back();
-    // Laisse le mode courant traiter une touche avant le champ (ex. Ctrl C dans la sortie terminal).
-    Q_INVOKABLE bool handleKey(int key, int modifiers);
+    // Laisse le mode courant puis les filtres des lots traiter une touche (Ctrl C/R, double Échap, Ctrl O…).
+    Q_INVOKABLE bool handleKey(int key, int modifiers, bool repeat = false);
     Q_INVOKABLE void move(int delta);
     // "primary" | "secondary" | "tertiary" | "copy" | "remove"
     Q_INVOKABLE void activate(const QString& kind);
     Q_INVOKABLE void complete();
+
+    using KeyFilter = std::function<bool(int key, Qt::KeyboardModifiers modifiers, bool repeat)>;
+    void addKeyFilter(KeyFilter filter);
 
     void showFlash(const QString& text);
     void refresh();
@@ -98,6 +102,7 @@ private:
     int m_selected = 0;
     QString m_flash;
     QTimer m_flashTimer;
+    std::vector<KeyFilter> m_keyFilters;
 };
 
 } // namespace hello

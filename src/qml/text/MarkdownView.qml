@@ -91,6 +91,7 @@ Item {
                 y: 4
                 width: parent.width
                 height: implicitHeight
+                cache: LatexCache
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
@@ -111,6 +112,7 @@ Item {
             readonly property var blk: parent ? parent.block : null
             width: parent ? parent.width : 0
             height: implicitHeight
+            cache: LatexCache
             text: blk ? blk.blockText : ""
             fontFamily: Theme.fontFamily
             monoFamily: Theme.fontMono
@@ -144,6 +146,7 @@ Item {
                 x: markText.x + markText.implicitWidth + 8
                 width: Math.max(parent.width - x, 1)
                 height: implicitHeight
+                cache: LatexCache
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
@@ -179,6 +182,7 @@ Item {
                 x: checkText.x + checkText.implicitWidth + 7
                 width: Math.max(parent.width - x, 1)
                 height: implicitHeight
+                cache: LatexCache
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
@@ -210,6 +214,7 @@ Item {
                 x: 12
                 width: Math.max(parent.width - 12, 1)
                 height: implicitHeight
+                cache: LatexCache
                 text: parent.blk ? parent.blk.blockText : ""
                 fontFamily: Theme.fontFamily
                 monoFamily: Theme.fontMono
@@ -281,6 +286,7 @@ Item {
                     id: formulaItem
                     width: formulaFlick.contentWidth
                     height: implicitHeight
+                    cache: LatexCache
                     source: mathRoot.blk ? mathRoot.blk.blockText : ""
                     fontFamily: Theme.fontMono
                     pixelSize: 16 * Theme.textScale
@@ -298,6 +304,7 @@ Item {
             readonly property var blk: parent ? parent.block : null
             width: parent ? parent.width : 0
             height: implicitHeight
+            cache: LatexCache
             header: blk ? blk.tableHeader : []
             align: blk ? blk.tableAlign : []
             rows: blk ? blk.tableRows : []
@@ -330,6 +337,7 @@ Item {
             readonly property var blk: parent ? parent.block : null
             width: parent ? parent.width : 0
             height: implicitHeight
+            cache: LatexCache
             text: blk ? blk.blockText : ""
             fontFamily: blk && blk.monospace ? Theme.fontMono : Theme.fontFamily
             monoFamily: Theme.fontMono
