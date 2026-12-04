@@ -36,18 +36,27 @@ constexpr auto PLASMA_PANEL_MODES = std::to_array<PlasmaPanelModeSpec>({
 class PlasmaPanelService : public QObject {
     Q_OBJECT
 
+signals:
+    void modeChanged();
+
 public:
     explicit PlasmaPanelService(LauncherModel& launcher, QObject* parent = nullptr);
 
     bool available() const;
     std::optional<QString> cachedMode() const { return m_cachedMode; }
-    QString cachedTitle() const;
+    std::optional<QString> cachedTitle() const;
+    // « Visibilité : <mode> », ou un libellé neutre tant que le mode est inconnu.
+    QString commandSubtitle() const;
     std::optional<QString> queryMode();
+    // Lecture au démarrage, sans bloquer ; n'écrase pas un mode connu entre-temps.
+    void queryModeAsync();
     bool applyMode(const QString& value, const QString& title);
     void setScriptRunner(std::function<std::optional<QString>(const QString&)> runner);
 
 private:
     std::optional<QString> evaluateScript(const QString& script) const;
+    std::optional<QString> storeReply(const std::optional<QString>& reply);
+    void setCachedMode(const QString& value);
 
     LauncherModel& m_launcher;
     std::optional<QString> m_cachedMode;
@@ -69,5 +78,9 @@ public:
 private:
     PlasmaPanelService& m_service;
 };
+
+// Commandes « Panneau Plasma » et « Panneau : … » de la recherche racine.
+void registerPlasmaPanelCommands(Registries& registries, LauncherModel& launcher,
+                                 PlasmaPanelService& service);
 
 } // namespace hello

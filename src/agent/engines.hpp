@@ -98,7 +98,7 @@ private:
 
 // Réglage d'un niveau : fournisseur, compte (Hermes seulement), modèle, raisonnement.
 struct LevelConfig {
-    LevelConfig(const QString& engine, QString provider, QString model, QString reasoning);
+    LevelConfig(const QString& engineId, QString providerId, QString modelId, QString effort);
     static LevelConfig of(int level, const Settings& settings);
 
     QString engine, provider, model, reasoning;

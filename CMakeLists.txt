@@ -97,7 +97,7 @@ if(PkgConfig_FOUND AND WAYLAND_SCANNER)
 endif()
 message(STATUS "Hello : wayland data-control ${HELLO_HAVE_WAYLAND_DATA_CONTROL}")
 
-add_compile_options(-Wall -Wextra)
+add_compile_options(-Wall -Wextra -Wshadow)
 
 # Bibliothèque : toute la logique, partagée par l'exécutable et les tests.
 add_library(hello_lib STATIC

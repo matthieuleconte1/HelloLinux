@@ -74,6 +74,8 @@ signals:
 class Registries {
 public:
     void addCommand(Command command);
+    // Sous-titre connu seulement après l'enregistrement (lecture asynchrone).
+    void setCommandSubtitle(const QString& id, const QString& subtitle);
     const std::vector<Command>& commands() const;
 
     void addRootSource(std::unique_ptr<RootSource> source);

@@ -423,8 +423,8 @@ void AgentRun::stream(const QStringList& args, bool showText, std::optional<int>
                 if (m_showText) set(Phase::Streaming, m_streamed);
                 break;
             case Event::Kind::Final: {
-                const Finish finish = m_finish;
-                finish(event.value);
+                const Finish deliver = m_finish;
+                deliver(event.value);
                 break;
             }
             case Event::Kind::Failure:
@@ -440,8 +440,8 @@ void AgentRun::stream(const QStringList& args, bool showText, std::optional<int>
         if (text.isEmpty()) {
             set(Phase::Failed, QStringLiteral("Aucune réponse."));
         } else {
-            const Finish finish = m_finish;
-            finish(text);
+            const Finish deliver = m_finish;
+            deliver(text);
         }
     });
 }
