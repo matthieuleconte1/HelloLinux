@@ -1,5 +1,6 @@
 #include "register.hpp"
 
+#include "agent/agent_mode.hpp"
 #include "features/uninstall/uninstall_mode.hpp"
 #include "search/register_search.hpp"
 #include "style/style_service.hpp"
@@ -13,6 +14,7 @@ void registerAll(ApplicationContext& ctx) {
     registerUninstall(ctx);
     registerStyle(ctx);
     registerText(ctx);
+    registerAgent(ctx);
 }
 
 } // namespace hello

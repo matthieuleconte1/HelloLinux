@@ -9,6 +9,10 @@ Item {
     property alias text: input.text
     signal keyPressed(var event)
 
+    readonly property bool agentThinking: Launcher.mode === "agent" && Agent.thinking
+    readonly property bool showAgentTools: Launcher.mode === "root" && Agent.available
+        && (input.text === "" || Agent.attachments.length > 0)
+
     implicitHeight: Theme.fieldHeight
 
     function forceFocus() {
@@ -18,11 +22,14 @@ Item {
     TextInput {
         id: input
         anchors.left: parent.left
-        anchors.right: loupe.left
+        anchors.right: tools.left
         anchors.leftMargin: Theme.padding
         anchors.rightMargin: Theme.spacing
         anchors.verticalCenter: parent.verticalCenter
         focus: true
+        readOnly: root.agentThinking
+        opacity: root.agentThinking ? 0 : 1
+        cursorVisible: !root.agentThinking
         color: Theme.text
         selectionColor: Theme.accent
         selectedTextColor: Theme.background
@@ -33,10 +40,22 @@ Item {
         onTextEdited: Launcher.query = text
     }
 
+    // Pendant que l'IA travaille, sa demande remplace la saisie ; le champ garde le focus pour Échap / Ctrl W.
     Text {
         anchors.fill: input
         verticalAlignment: Text.AlignVCenter
-        visible: input.text === ""
+        visible: root.agentThinking
+        text: Agent.request
+        color: Theme.text
+        font.family: Theme.serifFamily
+        font.pixelSize: Theme.fieldFontSize * 0.85
+        elide: Text.ElideRight
+    }
+
+    Text {
+        anchors.fill: input
+        verticalAlignment: Text.AlignVCenter
+        visible: !root.agentThinking && input.text === ""
         text: Launcher.placeholder
         color: Theme.placeholder
         font: input.font
@@ -46,22 +65,88 @@ Item {
     KindBadge {
         x: input.x + Math.min(input.contentWidth, input.width - width) + Theme.spacing
         anchors.verticalCenter: input.verticalCenter
-        visible: input.text !== "" && Launcher.current.glyph !== undefined
+        visible: !root.agentThinking && input.text !== "" && Launcher.current.glyph !== undefined
             && input.contentWidth + width + Theme.spacing <= input.width
         glyph: Launcher.current.glyph ?? ""
         label: Launcher.current.kindLabel ?? ""
     }
 
-    Image {
-        id: loupe
+    Row {
+        id: tools
         anchors.right: parent.right
         anchors.rightMargin: Theme.padding
         anchors.verticalCenter: parent.verticalCenter
-        width: Theme.glyphSize * 1.2
-        height: width
-        sourceSize: Qt.size(width * 2, height * 2)
-        opacity: 0.45
-        source: Theme.glyphSource("hello-search-symbolic")
+        spacing: Theme.spacing
+
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.agentThinking && Agent.runAttachments.length > 0
+            spacing: Theme.spacing * 0.3
+
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.glyphSize
+                height: width
+                sourceSize: Qt.size(width * 2, height * 2)
+                opacity: 0.65
+                source: Theme.glyphSource("hello-attach-symbolic")
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: `${Agent.runAttachments.length}`
+                color: Theme.textDim
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.smallFontSize
+            }
+        }
+
+        Image {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.showAgentTools
+            width: Theme.glyphSize * 1.1
+            height: width
+            sourceSize: Qt.size(width * 2, height * 2)
+            opacity: attachMouse.containsMouse ? 0.95 : 0.45
+            source: Theme.glyphSource("hello-attach-symbolic")
+
+            MouseArea {
+                id: attachMouse
+                anchors.fill: parent
+                anchors.margins: -Theme.spacing * 0.4
+                hoverEnabled: true
+                onClicked: Agent.pickFiles()
+            }
+        }
+
+        Image {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.showAgentTools
+            width: Theme.glyphSize * 1.1
+            height: width
+            sourceSize: Qt.size(width * 2, height * 2)
+            opacity: captureMouse.containsMouse ? 0.95 : 0.45
+            source: Theme.glyphSource("hello-screenshot-symbolic")
+
+            MouseArea {
+                id: captureMouse
+                anchors.fill: parent
+                anchors.margins: -Theme.spacing * 0.4
+                hoverEnabled: true
+                onClicked: Agent.capture()
+            }
+        }
+
+        Image {
+            id: loupe
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !root.agentThinking
+            width: Theme.glyphSize * 1.2
+            height: width
+            sourceSize: Qt.size(width * 2, height * 2)
+            opacity: 0.45
+            source: Theme.glyphSource("hello-search-symbolic")
+        }
     }
 
     Rectangle {

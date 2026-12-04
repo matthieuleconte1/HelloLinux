@@ -6,6 +6,7 @@
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
+#include <functional>
 #include <vector>
 
 #include "core/item_model.hpp"
@@ -47,6 +48,11 @@ public:
     // "primary" | "secondary" | "tertiary" | "copy" | "remove"
     Q_INVOKABLE void activate(const QString& kind);
     Q_INVOKABLE void complete();
+    // Touche du panneau proposée aux lots avant le traitement par défaut ; true = traitée.
+    Q_INVOKABLE bool filterKey(int key, int modifiers, bool repeat);
+
+    using KeyFilter = std::function<bool(int key, Qt::KeyboardModifiers modifiers, bool repeat)>;
+    void addKeyFilter(KeyFilter filter);
 
     void showFlash(const QString& text);
     void refresh();
@@ -96,6 +102,7 @@ private:
     int m_selected = 0;
     QString m_flash;
     QTimer m_flashTimer;
+    std::vector<KeyFilter> m_keyFilters;
 };
 
 } // namespace hello

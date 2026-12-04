@@ -238,6 +238,94 @@ private slots:
         QVERIFY(item.firstBaseline() > 10.0);
     }
 
+    void latexCacheAvoidsRelayoutAndEvictsLru() {
+        QCOMPARE(hello::text::LatexCache::DEFAULT_CAPACITY, std::size_t{400});
+
+        int calls = 0;
+        auto countingLayout = [&calls](QStringView source, const QFont& font, bool display) {
+            ++calls;
+            return layout(source, font, display);
+        };
+
+        // Capacité 3 : vérifie le hit et l'éviction LRU.
+        hello::text::LatexCache smallCache(3, countingLayout);
+        hello::text::FormulaItem item;
+        item.setCache(&smallCache);
+        item.setPixelSize(16.0);
+        item.setDisplay(true);
+
+        item.setSource(QStringLiteral("\\frac{a}{b}"));
+        QCOMPARE(calls, 1);
+        QVERIFY(item.formulaWidth() > 0.0);
+
+        item.setSource(QStringLiteral("\\frac{c}{d}"));
+        QCOMPARE(calls, 2);
+
+        // Retour sur \frac{a}{b} : hit du cache, la mise en page n'est pas relancée.
+        item.setSource(QStringLiteral("\\frac{a}{b}"));
+        QCOMPARE(calls, 2);
+        QVERIFY(item.formulaWidth() > 0.0);
+
+        // Clé distincte (display = false) -> 3e entrée (cache plein : {c/d, a/b(T), a/b(F)}).
+        item.setDisplay(false);
+        QCOMPARE(calls, 3);
+
+        // Clé distincte (pixelSize = 20) -> évince le moins récemment utilisé (c/d).
+        item.setPixelSize(20.0);
+        QCOMPARE(calls, 4);
+
+        // a/b en display=true, 16px est toujours présent ; pas de recalcul.
+        item.setDisplay(true);
+        // (display=true, 20px) a créé une entrée supplémentaire, donc on vérifie directement sur le cache.
+        int directCalls = 0;
+        hello::text::LatexCache lru(3, [&directCalls](QStringView s, const QFont& f, bool d) {
+            ++directCalls;
+            return layout(s, f, d);
+        });
+        const QFont f16 = makeFont(16);
+        const QFont f20 = makeFont(20);
+        (void)lru.layout(u"\\frac{1}{2}", f16, true);
+        (void)lru.layout(u"\\frac{3}{4}", f16, true);
+        (void)lru.layout(u"\\frac{5}{6}", f16, true);
+        QCOMPARE(directCalls, 3);
+        // Touche 1/2 : 3/4 devient le plus ancien.
+        (void)lru.layout(u"\\frac{1}{2}", f16, true);
+        QCOMPARE(directCalls, 3);
+        // 4e clé : évince 3/4.
+        (void)lru.layout(u"\\frac{1}{2}", f20, true);
+        QCOMPARE(directCalls, 4);
+        // 1/2 et 5/6 sont encore en cache.
+        (void)lru.layout(u"\\frac{1}{2}", f16, true);
+        (void)lru.layout(u"\\frac{5}{6}", f16, true);
+        QCOMPARE(directCalls, 4);
+        // 3/4 a bien été évincé.
+        (void)lru.layout(u"\\frac{3}{4}", f16, true);
+        QCOMPARE(directCalls, 5);
+
+        // Partage du cache entre RichTextItem et MarkdownTableItem.
+        int sharedCalls = 0;
+        hello::text::LatexCache shared(hello::text::LatexCache::DEFAULT_CAPACITY,
+                                       [&sharedCalls](QStringView s, const QFont& f, bool d) {
+                                           ++sharedCalls;
+                                           return layout(s, f, d);
+                                       });
+        hello::text::RichTextItem rt1;
+        rt1.setCache(&shared);
+        rt1.setText(QStringLiteral("Première : $\\frac{1}{n}$"));
+        QCOMPARE(sharedCalls, 1);
+
+        hello::text::RichTextItem rt2;
+        rt2.setCache(&shared);
+        rt2.setText(QStringLiteral("Seconde : $\\frac{1}{n}$"));
+        QCOMPARE(sharedCalls, 1);
+
+        hello::text::MarkdownTableItem table;
+        table.setCache(&shared);
+        table.setHeader({QStringLiteral("A"), QStringLiteral("B")});
+        table.setRows({QStringList{QStringLiteral("$\\frac{x}{y}$"), QStringLiteral("$\\frac{x}{y}$")}});
+        QCOMPARE(sharedCalls, 2);
+    }
+
     void markdownViewQmlLoadsAndRendersOffscreen() {
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 
@@ -341,6 +429,7 @@ Window {
         QVERIFY2(qmlWarnings.isEmpty(),
                  qPrintable(qmlWarnings.isEmpty() ? QString() : qmlWarnings.first().toString()));
         QVERIFY(mdView->implicitHeight() > 300.0);
+        QVERIFY(ctx.service<hello::text::LatexCache>().size() > 0);
 
         const QImage grab = window->grabWindow();
         QVERIFY(!grab.isNull());

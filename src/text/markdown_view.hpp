@@ -3,12 +3,18 @@
 #include <QAbstractListModel>
 #include <QColor>
 #include <QFont>
+#include <QPointer>
 #include <QQuickPaintedItem>
 #include <QRectF>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
+#include <cstddef>
+#include <functional>
+#include <list>
 #include <memory>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "text/latex_layout.hpp"
@@ -21,6 +27,42 @@ void registerText(ApplicationContext& ctx);
 
 namespace hello::text {
 
+// Cache LRU borné pour la mise en page LaTeX : (source, taille de police, display) -> LatexBox.
+// Possédé par ApplicationContext (aucun état global mutable).
+class LatexCache : public QObject {
+    Q_OBJECT
+
+public:
+    static constexpr std::size_t DEFAULT_CAPACITY = 400;
+    using LayoutFn = std::function<latex::LatexBox(QStringView, const QFont&, bool)>;
+
+    explicit LatexCache(std::size_t capacity = DEFAULT_CAPACITY, LayoutFn layouter = {},
+                        QObject* parent = nullptr);
+
+    [[nodiscard]] latex::LatexBox layout(QStringView source, const QFont& baseFont, bool display = true);
+    [[nodiscard]] std::size_t size() const { return m_entries.size(); }
+    void clear();
+
+private:
+    struct Key {
+        QString source;
+        int fontSizeCentipx = 0;
+        bool display = true;
+        bool operator==(const Key&) const = default;
+    };
+
+    struct KeyHash {
+        std::size_t operator()(const Key& k) const noexcept;
+    };
+
+    using Entry = std::pair<Key, latex::LatexBox>;
+
+    std::size_t m_capacity = DEFAULT_CAPACITY;
+    LayoutFn m_layouter;
+    std::list<Entry> m_entries;
+    std::unordered_map<Key, std::list<Entry>::iterator, KeyHash> m_index;
+};
+
 // Formule LaTeX isolée, centrée. Clic droit : copie la source LaTeX dans le presse-papiers.
 class FormulaItem : public QQuickPaintedItem {
     Q_OBJECT
@@ -29,6 +71,7 @@ class FormulaItem : public QQuickPaintedItem {
     Q_PROPERTY(qreal pixelSize READ pixelSize WRITE setPixelSize NOTIFY styleChanged)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)
     Q_PROPERTY(bool display READ display WRITE setDisplay NOTIFY displayChanged)
+    Q_PROPERTY(hello::text::LatexCache* cache READ cache WRITE setCache NOTIFY cacheChanged)
     Q_PROPERTY(bool fallback READ isFallback NOTIFY boxChanged)
     Q_PROPERTY(qreal formulaWidth READ formulaWidth NOTIFY boxChanged)
     Q_PROPERTY(qreal formulaHeight READ formulaHeight NOTIFY boxChanged)
@@ -54,6 +97,9 @@ public:
     [[nodiscard]] bool display() const { return m_display; }
     void setDisplay(bool display);
 
+    [[nodiscard]] LatexCache* cache() const { return m_cache.data(); }
+    void setCache(LatexCache* cache);
+
     [[nodiscard]] bool isFallback() const { return m_box.fallback; }
     [[nodiscard]] qreal formulaWidth() const { return m_box.width; }
     [[nodiscard]] qreal formulaHeight() const { return m_box.height(); }
@@ -66,6 +112,7 @@ signals:
     void styleChanged();
     void colorChanged();
     void displayChanged();
+    void cacheChanged();
     void boxChanged();
     void copyRequested(const QString& latex);
 
@@ -80,6 +127,7 @@ private:
     qreal m_pixelSize = 16.0;
     QColor m_color = Qt::white;
     bool m_display = true;
+    QPointer<LatexCache> m_cache;
     latex::LatexBox m_box;
 };
 
@@ -101,6 +149,7 @@ class RichTextItem : public QQuickPaintedItem {
     Q_PROPERTY(bool bold READ bold WRITE setBold NOTIFY styleChanged)
     Q_PROPERTY(bool strikeout READ strikeout WRITE setStrikeout NOTIFY styleChanged)
     Q_PROPERTY(bool plainMode READ plainMode WRITE setPlainMode NOTIFY styleChanged)
+    Q_PROPERTY(hello::text::LatexCache* cache READ cache WRITE setCache NOTIFY cacheChanged)
     Q_PROPERTY(qreal firstBaseline READ firstBaseline NOTIFY layoutChanged)
     Q_PROPERTY(qreal naturalWidth READ naturalWidth NOTIFY layoutChanged)
     Q_PROPERTY(bool hasFormulas READ hasFormulas NOTIFY layoutChanged)
@@ -142,6 +191,9 @@ public:
     [[nodiscard]] bool plainMode() const { return m_plainMode; }
     void setPlainMode(bool plain);
 
+    [[nodiscard]] LatexCache* cache() const { return m_cache.data(); }
+    void setCache(LatexCache* cache);
+
     [[nodiscard]] qreal firstBaseline() const { return m_firstBaseline; }
     [[nodiscard]] qreal naturalWidth() const { return m_naturalWidth; }
     [[nodiscard]] bool hasFormulas() const;
@@ -153,6 +205,7 @@ signals:
     void styleChanged();
     void colorChanged();
     void alignmentChanged();
+    void cacheChanged();
     void layoutChanged();
     void linkActivated(const QString& url);
     void copyRequested(const QString& latex);
@@ -177,6 +230,7 @@ private:
     bool m_bold = false;
     bool m_strikeout = false;
     bool m_plainMode = false;
+    QPointer<LatexCache> m_cache;
     qreal m_firstBaseline = 0.0;
     qreal m_naturalWidth = 0.0;
     std::unique_ptr<InlineLayout> m_layout;
@@ -193,6 +247,7 @@ class MarkdownTableItem : public QQuickPaintedItem {
     Q_PROPERTY(qreal pixelSize READ pixelSize WRITE setPixelSize NOTIFY styleChanged)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)
     Q_PROPERTY(QColor linkColor READ linkColor WRITE setLinkColor NOTIFY colorChanged)
+    Q_PROPERTY(hello::text::LatexCache* cache READ cache WRITE setCache NOTIFY cacheChanged)
 
 public:
     explicit MarkdownTableItem(QQuickItem* parent = nullptr);
@@ -222,12 +277,16 @@ public:
     [[nodiscard]] QColor linkColor() const { return m_linkColor; }
     void setLinkColor(const QColor& color);
 
+    [[nodiscard]] LatexCache* cache() const { return m_cache.data(); }
+    void setCache(LatexCache* cache);
+
     void paint(QPainter* painter) override;
 
 signals:
     void dataChanged();
     void styleChanged();
     void colorChanged();
+    void cacheChanged();
     void linkActivated(const QString& url);
     void copyRequested(const QString& latex);
 
@@ -249,6 +308,7 @@ private:
     qreal m_pixelSize = 12.5;
     QColor m_color = Qt::white;
     QColor m_linkColor = QColor(QStringLiteral("#CBA6F7"));
+    QPointer<LatexCache> m_cache;
     int m_columns = 0;
     std::vector<double> m_colWidths;
     std::vector<double> m_rowHeights;

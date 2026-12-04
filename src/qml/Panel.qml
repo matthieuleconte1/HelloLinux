@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Hello
 import Hello.Core
@@ -10,9 +11,10 @@ Item {
 
     property bool actionsOpen: false
 
-    readonly property real maxContentHeight: Theme.panelHeight - Theme.fieldHeight - Theme.footerHeight
+    readonly property real maxContentHeight: Theme.panelHeight - Theme.fieldHeight - attachmentBar.height - Theme.footerHeight
     readonly property real contentHeight: results.item ? Math.min(results.item.implicitHeight, maxContentHeight) : 0
-    readonly property real baseHeight: field.implicitHeight + contentHeight + message.height + footer.implicitHeight
+    readonly property real baseHeight: field.implicitHeight + attachmentBar.height + contentHeight + message.height
+        + footer.implicitHeight
     readonly property real menuHeight: field.implicitHeight + menu.implicitHeight + Theme.spacing * 2
         + footer.implicitHeight
 
@@ -58,6 +60,10 @@ Item {
             return
         }
         if (actionsOpen && handleMenuKey(event)) {
+            event.accepted = true
+            return
+        }
+        if (Launcher.filterKey(event.key, event.modifiers, event.isAutoRepeat)) {
             event.accepted = true
             return
         }
@@ -132,6 +138,46 @@ Item {
             onKeyPressed: event => panel.handleKey(event)
         }
 
+        // Pièces jointes de la prochaine demande à l'IA.
+        Item {
+            id: attachmentBar
+            readonly property bool shown: Launcher.mode === "root" && Agent.attachments.length > 0
+            width: parent.width
+            height: shown ? attachmentFlow.implicitHeight + Theme.spacing * 1.4 : 0
+            visible: shown
+
+            Flow {
+                id: attachmentFlow
+                x: Theme.padding
+                y: Theme.spacing * 0.7
+                width: parent.width - Theme.padding * 2
+                spacing: Theme.spacing * 0.6
+
+                Repeater {
+                    model: Agent.attachments
+
+                    delegate: Attachment {
+                        required property int index
+                        required property var modelData
+                        path: modelData.path
+                        name: modelData.name
+                        image: modelData.image
+                        onRemoveRequested: Agent.detach(index)
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: Theme.padding
+                anchors.rightMargin: Theme.padding
+                height: Theme.strokeWidth
+                color: Theme.separator
+            }
+        }
+
         Loader {
             id: results
             width: parent.width
@@ -174,6 +220,58 @@ Item {
         onTriggered: kind => {
             panel.actionsOpen = false
             Launcher.activate(kind)
+        }
+    }
+
+    // Fichiers glissés sur la carte : joints à la demande pour l'IA.
+    DropArea {
+        id: dropArea
+        anchors.fill: parent
+        enabled: Agent.available && Launcher.mode === "root"
+        onEntered: drag => {
+            if (drag.hasUrls)
+                drag.accept(Qt.CopyAction)
+            else
+                drag.accepted = false
+        }
+        onDropped: drop => {
+            if (drop.hasUrls)
+                Agent.dropUrls(drop.urls)
+        }
+    }
+
+    Rectangle {
+        visible: dropArea.containsDrag
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: footer.top
+        anchors.bottomMargin: Theme.spacing
+        width: dropRow.implicitWidth + Theme.padding * 1.4
+        height: Theme.badgeSize + Theme.spacing
+        radius: height / 2
+        color: Theme.surface
+        border.color: Theme.accent
+        border.width: Theme.strokeWidth
+
+        Row {
+            id: dropRow
+            anchors.centerIn: parent
+            spacing: Theme.spacing * 0.6
+
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.glyphSize
+                height: width
+                sourceSize: Qt.size(width * 2, height * 2)
+                source: Theme.glyphSource("hello-attach-symbolic", Theme.accent)
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: `Joindre à ${Agent.assistantName(0)}`
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.smallFontSize
+            }
         }
     }
 

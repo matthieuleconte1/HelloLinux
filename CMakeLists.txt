@@ -12,7 +12,7 @@ option(HELLO_BUILD_TESTS "Compiler les tests Qt Test" ON)
 set(HELLO_LAYER_SHELL "AUTO" CACHE STRING "Fenêtre layer-shell via LayerShellQt (AUTO, ON, OFF)")
 set_property(CACHE HELLO_LAYER_SHELL PROPERTY STRINGS AUTO ON OFF)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick Svg)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick Svg DBus)
 qt_standard_project_setup(REQUIRES 6.5)
 
 set(HELLO_HAVE_LAYER_SHELL OFF)
@@ -61,6 +61,15 @@ add_library(hello_lib STATIC
   src/text/latex_parser.cpp
   src/text/latex_layout.cpp
   src/text/markdown_view.cpp
+  src/agent/event_parser.cpp
+  src/agent/confirm.cpp
+  src/agent/context.cpp
+  src/agent/engines.cpp
+  src/agent/chat_store.cpp
+  src/agent/agent_run.cpp
+  src/agent/agent_desktop.cpp
+  src/agent/agent_mode.cpp
+  src/agent/chats_mode.cpp
   src/register.cpp
 )
 target_include_directories(hello_lib PUBLIC src)
@@ -68,7 +77,7 @@ target_compile_definitions(hello_lib PUBLIC
   HELLO_VERSION="${HELLO_VERSION}"
   APP_ID="io.github.matthieuleconte1.Hello"
 )
-target_link_libraries(hello_lib PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg)
+target_link_libraries(hello_lib PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg Qt6::DBus)
 if(HELLO_HAVE_LAYER_SHELL)
   target_link_libraries(hello_lib PUBLIC LayerShellQt::Interface)
   target_compile_definitions(hello_lib PUBLIC HELLO_HAVE_LAYER_SHELL)

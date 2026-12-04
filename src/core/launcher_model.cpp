@@ -61,6 +61,8 @@ QString LauncherModel::title() const {
 }
 
 QVariantList LauncherModel::actions() const {
+    if (m_mode)
+        if (auto own = m_mode->actions()) return std::move(*own);
     const Item* item = selectedItem();
     if (!item) return {};
     QVariantList out;
@@ -141,6 +143,7 @@ void LauncherModel::select(int index) {
 }
 
 void LauncherModel::activate(const QString& kind) {
+    if (m_mode && m_mode->onActivate(kind)) return;
     const Item* item = selectedItem();
     if (!item) return;
     if (kind == QLatin1String("copy") && item->copyText) {
@@ -166,6 +169,16 @@ void LauncherModel::complete() {
     if (m_mode && m_mode->onComplete()) return;
     const Item* item = selectedItem();
     if (item && item->completion) setQuery(*item->completion);
+}
+
+bool LauncherModel::filterKey(int key, int modifiers, bool repeat) {
+    const auto mods = Qt::KeyboardModifiers::fromInt(modifiers);
+    return std::ranges::any_of(m_keyFilters,
+                               [&](const KeyFilter& filter) { return filter(key, mods, repeat); });
+}
+
+void LauncherModel::addKeyFilter(KeyFilter filter) {
+    m_keyFilters.emplace_back(std::move(filter));
 }
 
 void LauncherModel::showFlash(const QString& text) {
@@ -219,8 +232,14 @@ std::vector<Item> LauncherModel::rootItems() const {
 
     for (const auto& source : placed(Placement::Fallback))
         append(out, source->items(query, out));
-    for (const auto& source : placed(Placement::Trailing))
-        append(out, source->items(query, out));
+    for (const auto& source : placed(Placement::Trailing)) {
+        std::vector<Item> more = source->items(query, out);
+        if (source->leads(query, out))
+            out.insert(out.begin(), std::make_move_iterator(more.begin()),
+                       std::make_move_iterator(more.end()));
+        else
+            append(out, std::move(more));
+    }
     return out;
 }
 

@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QString>
 #include <QUrl>
+#include <QVariantList>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -37,6 +38,8 @@ public:
     virtual void collect(const RootQuery&, std::vector<Scored>&) {}
     // Leading / Fallback / Trailing : `soFar` contient les items déjà placés devant.
     virtual std::vector<Item> items(const RootQuery&, const std::vector<Item>&) { return {}; }
+    // Trailing : true pour placer ces items en tête plutôt qu'en dernier (l'IA devant une vraie phrase).
+    virtual bool leads(const RootQuery&, const std::vector<Item>&) const { return false; }
 };
 
 // Un mode (apps, emoji, presse-papiers…), miroir de model.py:MODES.
@@ -55,6 +58,10 @@ public:
     virtual QUrl view() const { return {}; }
     // Action Tab spécifique au mode ; false = complétion par défaut de l'item.
     virtual bool onComplete() { return false; }
+    // ↵ / Ctrl ↵ / Alt ↵ propres au mode (vue sans liste) ; false = action de l'item sélectionné.
+    virtual bool onActivate(const QString& /*kind*/) { return false; }
+    // Actions du pied de page propres au mode ; nullopt = celles de l'item sélectionné.
+    virtual std::optional<QVariantList> actions() const { return std::nullopt; }
 
 signals:
     void itemsChanged();

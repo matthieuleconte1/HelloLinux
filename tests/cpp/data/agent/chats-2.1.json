@@ -1,0 +1,52 @@
+[
+ {
+  "id": "7d1f0c2e-1111-4a5b-9c3d-000000000001",
+  "turns": [
+   {
+    "id": "a0000000-0000-4000-8000-000000000001",
+    "date": 1764700000.25,
+    "level": 1,
+    "request": "Combien font 6 × 7 ?",
+    "answer": "**42** — et $\\sqrt{1764} = 42$ 🎉",
+    "kind": "answer",
+    "steps": [],
+    "attachments": [],
+    "sessionID": null,
+    "engine": "hermes",
+    "futureKey": {"keep": true}
+   },
+   {
+    "id": "a0000000-0000-4000-8000-000000000002",
+    "date": 1764700100.5,
+    "level": 2,
+    "request": "Et la météo à Lyon ?",
+    "answer": "Ensoleillé.",
+    "kind": "answer",
+    "steps": ["Cherche « météo Lyon »"],
+    "attachments": ["/tmp/exemple/capture.png"],
+    "sessionID": "session-anonyme-1",
+    "engine": "claude"
+   },
+   {"id": "sans-demande", "answer": "ignoré"}
+  ],
+  "pinned": true
+ },
+ {
+  "id": "7d1f0c2e-2222-4a5b-9c3d-000000000002",
+  "turns": [
+   {
+    "id": "b0000000-0000-4000-8000-000000000001",
+    "date": 1764600000,
+    "level": 3,
+    "request": "Écris un script de sauvegarde",
+    "answer": "Écris un script de sauvegarde",
+    "kind": "code",
+    "steps": [],
+    "attachments": [],
+    "sessionID": null,
+    "engine": "codex"
+   }
+  ]
+ },
+ "pas une conversation"
+]

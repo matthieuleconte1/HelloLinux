@@ -1,5 +1,4 @@
 #include "text/markdown_view.hpp"
-#include "text/latex_parser.hpp"
 
 #include <QClipboard>
 #include <QCursor>
@@ -17,9 +16,14 @@
 #include <optional>
 #include <utility>
 
+#include "core/application_context.hpp"
+#include "text/latex_parser.hpp"
+
 namespace hello {
 
-void registerText(ApplicationContext&) {
+void registerText(ApplicationContext& ctx) {
+    auto& cache = ctx.addService(std::make_unique<text::LatexCache>());
+    qmlRegisterSingletonInstance("Hello.Core", 1, 0, "LatexCache", &cache);
     qmlRegisterType<text::MarkdownBlocksModel>("Hello.Core", 1, 0, "MarkdownBlocksModel");
     qmlRegisterType<text::FormulaItem>("Hello.Core", 1, 0, "FormulaItem");
     qmlRegisterType<text::RichTextItem>("Hello.Core", 1, 0, "RichTextItem");
@@ -38,6 +42,12 @@ double logicalDpi() {
         if (dpi > 0.0) return dpi;
     }
     return 96.0;
+}
+
+double fontPixelSize(const QFont& font, double dpi) {
+    if (font.pixelSize() > 0) return static_cast<double>(font.pixelSize());
+    if (font.pointSizeF() > 0.0) return font.pointSizeF() * dpi / 72.0;
+    return 16.0;
 }
 
 QFont makePixelFont(const QStringList& families, double pixelSize, bool bold = false, bool italic = false) {
@@ -149,7 +159,7 @@ struct InlineLayout {
     double lineSpacing = 2.0;
 
     void build(QStringView rawText, const QString& fontFamily, const QString& monoFamily, double pixelSize,
-               bool baseBold, bool baseStrike, bool plainMode) {
+               bool baseBold, bool baseStrike, bool plainMode, LatexCache* cache = nullptr) {
         tokens.clear();
         formulaSources.clear();
 
@@ -286,7 +296,8 @@ struct InlineLayout {
                     }
                 }
                 const QFont mathBase = makeSingleFamilyFont(fontFamily, pixelSize * 1.1);
-                latex::LatexBox box = latex::layout(math->latex, mathBase, math->display);
+                latex::LatexBox box = cache ? cache->layout(math->latex, mathBase, math->display)
+                                            : latex::layout(math->latex, mathBase, math->display);
                 if (box.isEmpty() || box.fallback) {
                     const QFont monoFont = makeSingleFamilyFont(monoFamily, pixelSize * 0.92);
                     appendTextRuns(math->latex, monoFont, baseStrike, true, {}, trimmedSrc);
@@ -502,6 +513,47 @@ struct InlineLayout {
     }
 };
 
+// MARK: - LatexCache
+
+std::size_t LatexCache::KeyHash::operator()(const Key& k) const noexcept {
+    const std::size_t h1 = static_cast<std::size_t>(qHash(k.source));
+    const std::size_t h2 = std::hash<int>{}(k.fontSizeCentipx);
+    const std::size_t h3 = std::hash<bool>{}(k.display);
+    return h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2)) ^ (h3 << 1);
+}
+
+LatexCache::LatexCache(std::size_t capacity, LayoutFn layouter, QObject* parent)
+    : QObject(parent), m_capacity(capacity), m_layouter(std::move(layouter)) {}
+
+latex::LatexBox LatexCache::layout(QStringView source, const QFont& baseFont, bool display) {
+    const QString trimmed = source.trimmed().toString();
+    if (trimmed.isEmpty()) return {};
+
+    const double px = fontPixelSize(baseFont, logicalDpi());
+    const Key key{trimmed, static_cast<int>(std::llround(px * 100.0)), display};
+    if (const auto it = m_index.find(key); it != m_index.end()) {
+        m_entries.splice(m_entries.begin(), m_entries, it->second);
+        return it->second->second;
+    }
+
+    latex::LatexBox box =
+        m_layouter ? m_layouter(source, baseFont, display) : latex::layout(source, baseFont, display);
+    if (m_capacity > 0) {
+        if (m_entries.size() >= m_capacity) {
+            m_index.erase(m_entries.back().first);
+            m_entries.pop_back();
+        }
+        m_entries.emplace_front(key, box);
+        m_index.emplace(m_entries.front().first, m_entries.begin());
+    }
+    return box;
+}
+
+void LatexCache::clear() {
+    m_index.clear();
+    m_entries.clear();
+}
+
 // MARK: - FormulaItem
 
 FormulaItem::FormulaItem(QQuickItem* parent) : QQuickPaintedItem(parent) {
@@ -551,9 +603,15 @@ void FormulaItem::setDisplay(bool display) {
     rebuild();
 }
 
+void FormulaItem::setCache(LatexCache* cache) {
+    if (m_cache == cache) return;
+    m_cache = cache;
+    emit cacheChanged();
+}
+
 void FormulaItem::rebuild() {
     const QFont f = makeSingleFamilyFont(m_fontFamily, m_pixelSize);
-    m_box = latex::layout(m_source, f, m_display);
+    m_box = m_cache ? m_cache->layout(m_source, f, m_display) : latex::layout(m_source, f, m_display);
     setImplicitWidth(m_box.isEmpty() ? 0.0 : std::ceil(m_box.width + 4.0));
     setImplicitHeight(m_box.isEmpty() ? 0.0 : std::ceil(m_box.ascent + m_box.descent + 6.0));
     emit boxChanged();
@@ -664,12 +722,19 @@ void RichTextItem::setPlainMode(bool plain) {
     rebuildTokens();
 }
 
+void RichTextItem::setCache(LatexCache* cache) {
+    if (m_cache == cache) return;
+    m_cache = cache;
+    emit cacheChanged();
+}
+
 bool RichTextItem::hasFormulas() const {
     return !m_layout->formulaSources.empty();
 }
 
 void RichTextItem::rebuildTokens() {
-    m_layout->build(m_text, m_fontFamily, m_monoFamily, m_pixelSize, m_bold, m_strikeout, m_plainMode);
+    m_layout->build(m_text, m_fontFamily, m_monoFamily, m_pixelSize, m_bold, m_strikeout, m_plainMode,
+                    m_cache.data());
     m_naturalWidth = std::ceil(m_layout->naturalWidth);
     setImplicitWidth(m_naturalWidth);
     relayout();
@@ -793,6 +858,12 @@ void MarkdownTableItem::setLinkColor(const QColor& color) {
     update();
 }
 
+void MarkdownTableItem::setCache(LatexCache* cache) {
+    if (m_cache == cache) return;
+    m_cache = cache;
+    emit cacheChanged();
+}
+
 void MarkdownTableItem::rebuildCells() {
     m_cells.clear();
     m_columns = static_cast<int>(m_header.size());
@@ -817,7 +888,8 @@ void MarkdownTableItem::rebuildCells() {
             cell->align = colAlign(c);
             cell->header = isHeader;
             const QString text = (c < values.size()) ? values[c] : QString();
-            cell->layout.build(text, m_fontFamily, m_monoFamily, m_pixelSize, isHeader, false, false);
+            cell->layout.build(text, m_fontFamily, m_monoFamily, m_pixelSize, isHeader, false, false,
+                               m_cache.data());
             row.emplace_back(std::move(cell));
         }
         m_cells.emplace_back(std::move(row));
