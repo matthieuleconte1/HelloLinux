@@ -149,6 +149,8 @@ public:
     void onModeLeave();
     // Visibilité du panneau (pilotée par WindowController ou par requestHide/requestShow).
     void setPresented(bool presented);
+    // Ouvre les réglages directement sur une section (ex. « agent » pour /model).
+    void setSettingsOpener(std::function<void(const QString& section)> opener);
     bool unseenResult() const { return m_unseenResult; }
     // L'IA travaille ou a fini sans qu'on ait revu sa réponse : rouvrir Hello y revient.
     bool inBackground() const;
@@ -208,6 +210,7 @@ private:
     AgentRun::Phase m_shownPhase = AgentRun::Phase::Thinking;
     // Parent des demandes : détruites avant les dépendances qu'elles utilisent.
     QObject m_runOwner;
+    std::function<void(const QString& section)> m_settingsOpener;
 };
 
 struct AgentSetup {

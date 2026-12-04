@@ -113,6 +113,13 @@ Item {
                 return
             panel.closeRequested()
             break
+        case Qt.Key_Comma:
+            if (!ctrl)
+                return
+            panel.closeRequested()
+            if (typeof SettingsHost !== "undefined")
+                SettingsHost.open()
+            break
         default:
             return
         }

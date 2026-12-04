@@ -8,6 +8,7 @@
 #include "features/shell/register_shell.hpp"
 #include "features/uninstall/uninstall_mode.hpp"
 #include "search/register_search.hpp"
+#include "settings-ui/register_settings.hpp"
 #include "style/style_service.hpp"
 #include "system/register_system.hpp"
 #include "text/markdown_view.hpp"
@@ -28,6 +29,7 @@ void registerAll(ApplicationContext& ctx) {
     registerColors(ctx);
     registerSystem(ctx);
     registerAgent(ctx);
+    registerSettingsUi(ctx);
 }
 
 } // namespace hello

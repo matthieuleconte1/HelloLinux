@@ -328,6 +328,10 @@ void AgentService::setPresented(bool presented) {
     if (presented) m_unseenResult = false;
 }
 
+void AgentService::setSettingsOpener(std::function<void(const QString& section)> opener) {
+    m_settingsOpener = std::move(opener);
+}
+
 bool AgentService::inBackground() const {
     return inAgentMode() && m_run && (m_run->isThinking() || m_unseenResult);
 }
@@ -474,8 +478,12 @@ void AgentService::runSlash(const QString& name, const QString& args) {
     } else if (name == u"memory") {
         openHermesMemory();
     } else if (name == u"model") {
-        // La fenêtre des réglages n'existe pas encore en 3.0 : le chemin est donné.
-        m_launcher.showFlash(QStringLiteral("Réglages › Agent"));
+        if (m_settingsOpener) {
+            emit m_launcher.requestHide(false);
+            m_settingsOpener(QStringLiteral("agent"));
+        } else {
+            m_launcher.showFlash(QStringLiteral("Réglages › Agent"));
+        }
     } else if (name == u"help") {
         m_launcher.setQuery(QStringLiteral("/"));
     }
