@@ -133,6 +133,55 @@ private slots:
         QVERIFY(list->property("atYBeginning").toBool());
     }
 
+    // Frappe : la liste est refaite, le surlignage se pose sur la nouvelle ligne choisie sans glisser depuis
+    // l'ancienne (sinon l'animation « repart » à chaque lettre).
+    void typingPlacesHighlightWithoutGliding() {
+        auto& wc = m_ctx->service<WindowController>();
+        if (!wc.visible()) wc.show();
+        QTRY_VERIFY(resultList() != nullptr && resultList()->height() > 0);
+        QQuickItem* list = resultList();
+
+        m_ctx->launcher().setQuery(QStringLiteral("app"));
+        QTRY_COMPARE(m_ctx->launcher().tileCount(), 0);
+        m_ctx->launcher().select(5);
+        QTest::qWait(600); // le surlignage a fini de glisser jusqu'à la sixième ligne
+
+        auto* highlight = list->property("highlightItem").value<QQuickItem*>();
+        QVERIFY(highlight != nullptr);
+        QVERIFY(highlight->y() > 3 * highlight->height());
+
+        m_ctx->launcher().setQuery(QStringLiteral("app 0"));
+        for (int frame = 0; frame < 8; ++frame) {
+            QTest::qWait(16);
+            auto* current = list->property("currentItem").value<QQuickItem*>();
+            QVERIFY(current != nullptr);
+            highlight = list->property("highlightItem").value<QQuickItem*>();
+            QVERIFY2(std::abs(highlight->y() - current->y()) <= 1.0,
+                     qPrintable(QStringLiteral("image %1 : surlignage y=%2, ligne y=%3")
+                                    .arg(frame)
+                                    .arg(highlight->y())
+                                    .arg(current->y())));
+        }
+    }
+
+    // Flèches : le surlignage glisse toujours d'une ligne à l'autre (le saut ne vaut qu'après une liste
+    // refaite).
+    void arrowNavigationStillGlides() {
+        QQuickItem* list = resultList();
+        QVERIFY(list != nullptr);
+        QTest::qWait(100);
+        m_ctx->launcher().select(4);
+        QTest::qWait(16);
+        auto* current = list->property("currentItem").value<QQuickItem*>();
+        auto* highlight = list->property("highlightItem").value<QQuickItem*>();
+        QVERIFY(current != nullptr && highlight != nullptr);
+        QVERIFY2(highlight->y() < current->y() - 1.0,
+                 qPrintable(QStringLiteral("surlignage y=%1 déjà sur la ligne y=%2 : pas de glissement")
+                                .arg(highlight->y())
+                                .arg(current->y())));
+        QTRY_VERIFY(std::abs(highlight->y() - current->y()) <= 1.0);
+    }
+
     void cleanupTestCase() {
         m_ctx.reset();
         QCOMPARE(m_warnings, QStringList());

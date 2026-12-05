@@ -8,14 +8,26 @@ Item {
 
     property rect area: Qt.rect(0, 0, 0, 0)
     property bool shown: true
-    // Faux le temps d'un saut net (liste refaite, ouverture) : le surlignage se pose sans glisser.
-    property bool gliding: true
+    // Faux le temps d'un saut net (liste refaite, ouverture) : le surlignage se pose sans glisser. Faux aussi à la
+    // création : ListView recrée son surlignage à chaque modèle refait, donc à chaque lettre tapée.
+    property bool gliding: false
     readonly property bool springs: Theme.animations && gliding && shown
+    property int heldFrames: 0
 
-    // Saut net à la prochaine position, puis glissement de nouveau.
+    // Saut net à la prochaine position, puis glissement de nouveau. La liste refaite ne pose ses lignes qu'au
+    // rendu suivant : on attend deux images rendues, pas la fin de la boucle d'événements.
     function jump() {
         gliding = false
-        Qt.callLater(() => glide.gliding = true)
+        heldFrames = 0
+    }
+
+    Connections {
+        target: glide.Window.window
+        enabled: !glide.gliding
+        function onFrameSwapped() {
+            if (++glide.heldFrames >= 2)
+                glide.gliding = true
+        }
     }
 
     onShownChanged: jump()
