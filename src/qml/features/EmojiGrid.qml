@@ -130,7 +130,21 @@ Item {
             springScroll = false
         }
 
+        function scrollToTop() {
+            springScroll = false
+            positionViewAtBeginning()
+            contentY = originY - topMargin
+        }
+
+        Component.onCompleted: scrollToTop()
         onCurrentIndexChanged: follow()
+
+        Connections {
+            target: Launcher.items
+            function onModelReset() {
+                grid.scrollToTop()
+            }
+        }
 
         Behavior on contentY {
             enabled: grid.springScroll

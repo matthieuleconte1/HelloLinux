@@ -7,12 +7,26 @@ import Hello.Core
 // La sélection glisse d'une ligne à l'autre et la liste défile en douceur jusqu'à elle (ressorts de Theme).
 ListView {
     id: list
+    objectName: "resultList"
 
     // Défilement par ressort : vrai le temps d'écrire la position visée (Behavior on contentY).
     property bool springScroll: false
 
+    // Repositionne tout en haut sans ressort (ouverture, modèle refait, en-tête redimensionné).
+    function scrollToTop() {
+        springScroll = false
+        positionViewAtBeginning()
+        contentY = originY - topMargin
+    }
+
     // Ouverture : les lignes visibles arrivent en cascade, tuiles récentes d'abord.
     function arrive() {
+        if (currentIndex < Launcher.tileCount || currentIndex <= 0)
+            scrollToTop()
+        else {
+            springScroll = false
+            positionViewAtIndex(currentIndex, ListView.Contain)
+        }
         const tileRows = headerItem ? headerItem.rowCount : 0
         if (headerItem)
             headerItem.arrive()
@@ -29,11 +43,17 @@ ListView {
 
     // Garde la sélection visible, en glissant (SCROLL_SPRING de la 2.1) plutôt qu'en sautant.
     function follow() {
+        if (currentIndex < 0) {
+            scrollToTop()
+            return
+        }
         const from = contentY
-        if (currentIndex < Launcher.tileCount)
+        if (currentIndex < Launcher.tileCount) {
             positionViewAtBeginning()
-        else
+            contentY = originY - topMargin
+        } else {
             positionViewAtIndex(currentIndex, ListView.Contain)
+        }
         const to = contentY
         if (!Theme.animations || from === to)
             return
@@ -53,7 +73,12 @@ ListView {
     topMargin: Theme.spacing * 0.6
     bottomMargin: Theme.spacing * 0.6
 
+    Component.onCompleted: scrollToTop()
     onCurrentIndexChanged: follow()
+    onOriginYChanged: {
+        if (!moving && !dragging && (currentIndex < Launcher.tileCount || currentIndex <= 0))
+            scrollToTop()
+    }
 
     Behavior on contentY {
         enabled: list.springScroll
@@ -64,7 +89,7 @@ ListView {
         }
     }
 
-    // Liste refaite (frappe, changement de mode) : le surlignage saute à sa place au lieu de glisser.
+    // Liste refaite (frappe, changement de mode) : retour tout en haut et surlignage posé sans glisser.
     Connections {
         target: Launcher.items
         function onModelAboutToBeReset() {
@@ -72,6 +97,9 @@ ListView {
                 list.highlightItem.jump()
                 list.highlightItem.settle()
             }
+        }
+        function onModelReset() {
+            list.scrollToTop()
         }
     }
 
