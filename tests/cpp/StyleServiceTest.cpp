@@ -240,6 +240,28 @@ private slots:
         QCOMPARE(spy.count(), 0);
     }
 
+    // Avec le flou de KWin, la carte laisse voir le bureau (2.1 : surface à 80 %) ; sans lui, presque opaque.
+    void blurBehindMakesCardTranslucent() {
+        Settings settings(path());
+        StyleService style(settings);
+        QCOMPARE(style.tokens().value("blurBehind").toBool(), false);
+        QVERIFY(color(style.tokens(), "gradientTop").alphaF() >= 0.94);
+        QVERIFY(color(style.tokens(), "gradientBottom").alphaF() >= 0.94);
+        QSignalSpy spy(&style, &StyleService::tokensChanged);
+
+        style.setBlurBehind(true);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(style.tokens().value("blurBehind").toBool(), true);
+        QVERIFY(std::abs(color(style.tokens(), "gradientTop").alphaF() - 0.80) < 0.01);
+        QVERIFY(std::abs(color(style.tokens(), "gradientBottom").alphaF() - 0.80) < 0.01);
+
+        style.setBlurBehind(true);
+        QCOMPARE(spy.count(), 1);
+        style.setBlurBehind(false);
+        QCOMPARE(spy.count(), 2);
+        QVERIFY(color(style.tokens(), "gradientTop").alphaF() >= 0.94);
+    }
+
     void motionDisabledForcesImmediateWithoutChangingSettings() {
         Settings settings(path());
         StyleService style(settings);

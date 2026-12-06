@@ -13,6 +13,7 @@
 #include "core/application_context.hpp"
 #include "register.hpp"
 #include "search/usage.hpp"
+#include "style/style_service.hpp"
 #include "system/window_controller.hpp"
 
 Q_IMPORT_QML_PLUGIN(HelloPlugin)
@@ -180,6 +181,19 @@ private slots:
                                 .arg(highlight->y())
                                 .arg(current->y())));
         QTRY_VERIFY(std::abs(highlight->y() - current->y()) <= 1.0);
+    }
+
+    // Flou KWin : carte translucide et ombre découpée (masque MultiEffect), rendues sans avertissement QML.
+    void blurredCardRendersWithoutWarnings() {
+        auto& style = m_ctx->service<StyleService>();
+        style.setBlurBehind(true);
+        auto& wc = m_ctx->service<WindowController>();
+        if (!wc.visible()) wc.show();
+        m_ctx->launcher().setQuery(QStringLiteral("app"));
+        QTest::qWait(200);
+        QVERIFY(m_window->grabWindow().width() > 0);
+        style.setBlurBehind(false);
+        QTest::qWait(50);
     }
 
     void cleanupTestCase() {

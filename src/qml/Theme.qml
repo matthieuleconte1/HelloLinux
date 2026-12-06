@@ -26,6 +26,8 @@ QtObject {
     readonly property color cardBorder: tokens.cardBorder
     readonly property color gradientTop: tokens.gradientTop
     readonly property color gradientBottom: tokens.gradientBottom
+    // KWin floute derrière la carte : carte translucide, ombre seulement à l'extérieur.
+    readonly property bool blurBehind: tokens.blurBehind ?? false
     readonly property color shadow: tokens.shadow
 
     // Polices

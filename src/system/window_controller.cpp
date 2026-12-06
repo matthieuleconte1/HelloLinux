@@ -123,6 +123,7 @@ void WindowController::attach(QQuickWindow* window) {
         m_visible = false;
         emit visibleChanged();
     });
+    refreshBlurAvailable();
     if (m_layerShell) {
         configureLayerShell();
     } else {
@@ -236,10 +237,21 @@ void WindowController::setPanelRadius(qreal radius) {
     updateBlur();
 }
 
+void WindowController::refreshBlurAvailable() {
+    bool available = false;
+#ifdef HELLO_HAVE_KWINDOWSYSTEM
+    available = m_window && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+#endif
+    if (available == m_blurAvailable) return;
+    m_blurAvailable = available;
+    emit blurAvailableChanged();
+}
+
 void WindowController::updateBlur() {
 #ifdef HELLO_HAVE_KWINDOWSYSTEM
     if (!m_window || !m_visible || m_panelRect.isEmpty()) return;
-    if (!KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) return;
+    refreshBlurAvailable();
+    if (!m_blurAvailable) return;
     KWindowEffects::enableBlurBehind(
         m_window, true, roundedRegion(m_panelRect.toAlignedRect(), static_cast<int>(m_panelRadius)));
 #endif

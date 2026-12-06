@@ -30,6 +30,8 @@ class WindowController : public QObject {
     Q_PROPERTY(qreal panelRadius READ panelRadius WRITE setPanelRadius NOTIFY panelRectChanged)
     // Durée de l'animation de fermeture du QML : la fenêtre n'est retirée qu'après.
     Q_PROPERTY(int hideDelay READ hideDelay WRITE setHideDelay NOTIFY hideDelayChanged)
+    // Le compositeur floute derrière la carte (effet « blur » de KWin chargé).
+    Q_PROPERTY(bool blurAvailable READ blurAvailable NOTIFY blurAvailableChanged)
 
 public:
     // Fermé « à côté » (clic hors du panneau, perte du focus) : rouvert dans les 90 s, il reprend où il en
@@ -66,12 +68,14 @@ public:
     void setPanelRadius(qreal radius);
     int hideDelay() const { return m_hideDelay; }
     void setHideDelay(int ms);
+    bool blurAvailable() const { return m_blurAvailable; }
 
 signals:
     void visibleChanged();
     void positionChanged();
     void panelRectChanged();
     void hideDelayChanged();
+    void blurAvailableChanged();
     // Le panneau se ferme : le QML joue son animation pendant `hideDelay` ms.
     void hiding(bool tint);
     // Le panneau vient de s'ouvrir (vérification des mises à jour…).
@@ -80,6 +84,7 @@ signals:
 private:
     void configureLayerShell();
     void updateBlur();
+    void refreshBlurAvailable();
     void resetTo(const QString& mode);
 
     LauncherModel& m_launcher;
@@ -91,6 +96,7 @@ private:
     QRectF m_panelRect;
     qreal m_panelRadius = 0;
     int m_hideDelay = 0;
+    bool m_blurAvailable = false;
     QTimer m_hideTimer;
     std::optional<std::chrono::steady_clock::time_point> m_resumeUntil;
     std::vector<std::function<bool()>> m_resumeChecks;

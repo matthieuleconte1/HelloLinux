@@ -12,6 +12,7 @@
 
 #include "core/application_context.hpp"
 #include "search/app_index.hpp"
+#include "style/style_service.hpp"
 #include "system/autostart.hpp"
 #include "system/desktop.hpp"
 #include "system/hotkey.hpp"
@@ -187,6 +188,11 @@ void registerSystem(ApplicationContext& ctx) {
                      [&window](QObject* object, const QUrl&) {
                          if (auto* w = qobject_cast<QQuickWindow*>(object)) window.attach(w);
                      });
+    // Carte translucide quand KWin floute derrière (StyleService, lot style).
+    if (auto* style = ctx.findService<StyleService>()) {
+        QObject::connect(&window, &WindowController::blurAvailableChanged, style,
+                         [&window, style] { style->setBlurBehind(window.blurAvailable()); });
+    }
     apps.setActivationProvider([&window](const QString& appId, std::function<void(const QString&)> done) {
         window.requestActivationToken(appId, std::move(done));
     });

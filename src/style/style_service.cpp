@@ -59,6 +59,10 @@ constexpr auto INTENSITIES = std::to_array<Intensity>({
 });
 
 // Mouvement du style « kde » de la 2.1 (styles.py:reveal_css, SELECTION_SPRINGS, FIT/MORPH/SCROLL_SPRING).
+// Opacité de la carte : presque opaque sans flou (lisible sur tout fond), 80 % avec le flou de KWin (2.1).
+constexpr double CARD_ALPHA = 0.95;
+constexpr double CARD_ALPHA_BLUR = 0.80;
+
 constexpr motion::Spring OPEN_SPRING{0.38, 0.86};
 constexpr motion::Spring ARRIVE_SPRING{0.3, 0.88};
 constexpr motion::Spring ENTER_SPRING{0.3, 0.9};
@@ -114,6 +118,11 @@ QVariantList toList(const std::vector<double>& values) {
     return list;
 }
 
+QColor withAlpha(QColor color, double alpha) {
+    color.setAlphaF(static_cast<float>(alpha));
+    return color;
+}
+
 QColor white(float alpha) {
     return QColor::fromRgbF(1, 1, 1, alpha);
 }
@@ -140,6 +149,13 @@ StyleService::StyleService(Settings& settings, DesktopMotion* desktop, QObject* 
         });
 }
 
+void StyleService::setBlurBehind(bool blur) {
+    if (m_blurBehind == blur) return;
+    m_blurBehind = blur;
+    rebuild();
+    emit tokensChanged();
+}
+
 void StyleService::setMotionDisabled(bool disabled) {
     if (m_motionDisabled == disabled) return;
     m_motionDisabled = disabled;
@@ -151,6 +167,7 @@ void StyleService::rebuild() {
     const Density density = pick(DENSITIES, m_settings.value(QStringLiteral("rowDensity")).toString());
     const PanelSize panel = pick(PANEL_SIZES, m_settings.value(QStringLiteral("panelSize")).toString());
     const double textScale = m_settings.value(QStringLiteral("textScale")).toDouble();
+    const double cardAlpha = m_blurBehind ? CARD_ALPHA_BLUR : CARD_ALPHA;
 
     m_tokens = {
         // Couleurs (thème « Default » de Pond).
@@ -168,8 +185,9 @@ void StyleService::rebuild() {
         {QStringLiteral("badgeBorder"), white(0.35f)},
         {QStringLiteral("badgeBackground"), white(0.08f)},
         {QStringLiteral("cardBorder"), white(0.08f)},
-        {QStringLiteral("gradientTop"), QColor(0x1C, 0x1B, 0x19, 0xF2)},
-        {QStringLiteral("gradientBottom"), QColor(0x2A, 0x25, 0x1E, 0xF2)},
+        {QStringLiteral("gradientTop"), withAlpha(QColor(0x1C, 0x1B, 0x19), cardAlpha)},
+        {QStringLiteral("gradientBottom"), withAlpha(QColor(0x2A, 0x25, 0x1E), cardAlpha)},
+        {QStringLiteral("blurBehind"), m_blurBehind},
         {QStringLiteral("shadow"), QColor::fromRgbF(0, 0, 0, 0.55f)},
         // Polices embarquées.
         {QStringLiteral("serifFamily"), m_serifFamily},
