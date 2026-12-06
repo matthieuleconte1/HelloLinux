@@ -10,6 +10,7 @@ qt_add_qml_module(hello_qml
     Main.qml
     Panel.qml
     SearchField.qml
+    SmoothCursor.qml
     KindBadge.qml
     RowIcon.qml
     ResultList.qml

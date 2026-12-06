@@ -63,6 +63,10 @@ constexpr auto INTENSITIES = std::to_array<Intensity>({
 constexpr double CARD_ALPHA = 0.95;
 constexpr double CARD_ALPHA_BLUR = 0.80;
 
+// Curseur du champ : trait de 2 px qui clignote toutes les 530 ms (rythme de macOS), même sans animations.
+constexpr double CARET_WIDTH = 2.0;
+constexpr int CARET_BLINK_MS = 530;
+
 constexpr motion::Spring OPEN_SPRING{0.38, 0.86};
 constexpr motion::Spring ARRIVE_SPRING{0.3, 0.88};
 constexpr motion::Spring ENTER_SPRING{0.3, 0.9};
@@ -213,6 +217,8 @@ void StyleService::rebuild() {
         {QStringLiteral("glyphSize"), 18},
         {QStringLiteral("badgeSize"), 22},
         {QStringLiteral("strokeWidth"), 1},
+        {QStringLiteral("caretWidth"), CARET_WIDTH},
+        {QStringLiteral("caretBlinkMs"), CARET_BLINK_MS},
         {QStringLiteral("shadowMargin"), 28},
         {QStringLiteral("rowHeight"), density.rowHeight},
         {QStringLiteral("iconSize"), density.iconSize},

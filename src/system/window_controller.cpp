@@ -202,6 +202,8 @@ void WindowController::hide(bool tint, bool away) {
     m_resumeUntil.reset();
     if (away) m_resumeUntil = std::chrono::steady_clock::now() + RESUME_FOR;
     emit visibleChanged();
+    // Le flou part tout de suite : sinon il reste seul à l'écran pendant que la carte s'efface (hideDelay).
+    clearBlur();
     emit hiding(tint);
     if (!m_window) return;
     if (m_hideDelay > 0)
@@ -235,6 +237,12 @@ void WindowController::setPanelRadius(qreal radius) {
     m_panelRadius = radius;
     emit panelRectChanged();
     updateBlur();
+}
+
+void WindowController::clearBlur() {
+#ifdef HELLO_HAVE_KWINDOWSYSTEM
+    if (m_window && m_blurAvailable) KWindowEffects::enableBlurBehind(m_window, false);
+#endif
 }
 
 void WindowController::refreshBlurAvailable() {

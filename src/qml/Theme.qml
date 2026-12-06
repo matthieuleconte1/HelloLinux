@@ -66,6 +66,8 @@ QtObject {
     readonly property real glyphSize: tokens.glyphSize
     readonly property real badgeSize: tokens.badgeSize
     readonly property real strokeWidth: tokens.strokeWidth
+    readonly property real caretWidth: tokens.caretWidth
+    readonly property int caretBlinkMs: tokens.caretBlinkMs
     readonly property real shadowMargin: tokens.shadowMargin
     readonly property real rowHeight: tokens.rowHeight
     readonly property real iconSize: tokens.iconSize

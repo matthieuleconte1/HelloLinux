@@ -85,6 +85,7 @@ private:
     void configureLayerShell();
     void updateBlur();
     void refreshBlurAvailable();
+    void clearBlur();
     void resetTo(const QString& mode);
 
     LauncherModel& m_launcher;

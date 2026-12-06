@@ -184,6 +184,32 @@ private slots:
     }
 
     // Flou KWin : carte translucide et ombre découpée (masque MultiEffect), rendues sans avertissement QML.
+    // Frappe : le curseur glisse jusqu'après la nouvelle lettre au lieu d'y sauter.
+    void cursorGlidesWhileTyping() {
+        auto& wc = m_ctx->service<WindowController>();
+        if (!wc.visible()) wc.show();
+        QQuickItem* cursor = nullptr;
+        QTRY_VERIFY((cursor = findItem(m_window->contentItem(), QStringLiteral("smoothCursor"))) != nullptr);
+        QQuickItem* input = cursor->parentItem();
+        QVERIFY(input != nullptr);
+        input->setProperty("text", QStringLiteral("a"));
+        input->setProperty("cursorPosition", 1);
+        QTest::qWait(400);
+        const auto shown = [cursor] { return cursor->property("shownX").toDouble(); };
+        const double before = shown();
+
+        input->setProperty("text", QStringLiteral("app"));
+        input->setProperty("cursorPosition", 3);
+        const double target = input->property("cursorRectangle").toRectF().x();
+        QVERIFY(target > before + 10);
+        QTest::qWait(16);
+        QVERIFY2(
+            shown() < target - 1.0,
+            qPrintable(QStringLiteral("curseur x=%1 déjà sur %2 : il a sauté").arg(shown()).arg(target)));
+        QTRY_VERIFY(std::abs(shown() - target) <= 1.0);
+        input->setProperty("text", QString());
+    }
+
     void blurredCardRendersWithoutWarnings() {
         auto& style = m_ctx->service<StyleService>();
         style.setBlurBehind(true);

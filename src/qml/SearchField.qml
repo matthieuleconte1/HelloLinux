@@ -36,6 +36,7 @@ Item {
         font.family: Theme.serifFamily
         font.pixelSize: Theme.fieldFontSize
         clip: true
+        cursorDelegate: SmoothCursor {}
         Keys.onPressed: event => root.keyPressed(event)
         onTextEdited: Launcher.query = text
     }
