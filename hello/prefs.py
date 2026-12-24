@@ -335,7 +335,7 @@ class SettingsWindow(Adw.ApplicationWindow):
             status_row("Raccourci", hk.active, f"{hk.description} · " + ("actif" if hk.active else "inactif"),
                        ("Changer…", hk.configure)),
             combo("hotkey", "Combinaison", [(v, t) for v, t, _ in CHOICES], icon="hello-keyboard-symbolic",
-                  subtitle="Sur Plasma, Hello la reprend à l'action qui l'utilisait"),
+                  subtitle="Sur Plasma et Cinnamon, Hello la reprend à l'action qui l'utilisait"),
             description="Sans raccourci, « hello --toggle » peut être associé à une touche dans les réglages du "
                         "système."))
         login = Adw.SwitchRow(title="Lancer Hello à l'ouverture de session")

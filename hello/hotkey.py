@@ -3,13 +3,14 @@
 Wayland interdit d'écouter le clavier des autres apps : c'est le bureau qui détient le raccourci et prévient
 Hello. Sur Plasma, Hello parle directement à kglobalaccel, comme une app KDE native : il déclare son action
 (sinon KWin ignore la touche) et reprend la combinaison à son propriétaire au premier lancement
-(Alt Espace à KRunner, qui garde Alt F2 et la touche Recherche). Ailleurs, portail GlobalShortcuts.
+(Alt Espace à KRunner, qui garde Alt F2 et la touche Recherche). Sur Cinnamon, sans portail, il s'inscrit
+dans les raccourcis personnalisés du bureau (cinnamon.py). Ailleurs, portail GlobalShortcuts.
 Sans portail, `hello --toggle` reste utilisable depuis n'importe quel gestionnaire de raccourcis."""
 import os
 
 from gi.repository import Gio, GLib
 
-from . import portal
+from . import cinnamon, portal
 from .settings import APP_ID, settings
 
 IFACE = "org.freedesktop.portal.GlobalShortcuts"
@@ -127,6 +128,7 @@ class GlobalHotkey:
         self.on_state = None
         self._sub = None
         self.kde = False
+        self.cinnamon = False
         self._last_fire = 0
 
     @property
@@ -135,6 +137,10 @@ class GlobalHotkey:
 
     def start(self):
         if is_kde() and self._start_kde():
+            return
+        if cinnamon.available():
+            self.cinnamon = True
+            self._set("bound" if cinnamon.binding() or cinnamon.take(settings.hotkey) else "refused")
             return
         # L'enregistrement doit précéder tout autre appel au portail sur cette connexion.
         portal.register_app()
@@ -171,12 +177,17 @@ class GlobalHotkey:
             kde_unregister()
 
     def bind(self, trigger=None, force=False):
-        """Propose la combinaison au bureau. Sur Plasma, Hello la prend lui-même, même si elle est occupée :
+        """Propose la combinaison au bureau. Sur Plasma et Cinnamon, Hello la prend lui-même, même si elle est occupée :
         au premier lancement (Hello sans raccourci) ou quand on la choisit (`force`)."""
         if getattr(self, "kde", False):
             if force:
                 kde_take(trigger or settings.hotkey)
             self._set("bound" if kde_keys(HELLO_ACTION) else "refused")
+            return
+        if self.cinnamon:
+            if force:
+                cinnamon.take(trigger or settings.hotkey)
+            self._set("bound" if cinnamon.binding() else "refused")
             return
         if not self.session:
             return
@@ -208,6 +219,8 @@ class GlobalHotkey:
             except GLib.Error:
                 pass
         from .desktop import spawn
+        if self.cinnamon:
+            return spawn(["cinnamon-settings", "keyboard"])
         return spawn(["systemsettings", "kcm_keys"])
 
     def _activated(self, _conn, _sender, _path, _iface, _signal, params):
@@ -236,6 +249,8 @@ class GlobalHotkey:
     @property
     def active(self):
         """Le raccourci ouvre bien Hello (lié par le portail, ou attribué dans kglobalaccel sur Plasma)."""
+        if self.cinnamon:
+            return cinnamon.binding() is not None   # il a pu être retiré dans les réglages de Cinnamon
         return self.state == "bound" or (is_kde() and bool(kde_keys(HELLO_ACTION)))
 
     @property
@@ -244,6 +259,9 @@ class GlobalHotkey:
             keys = kde_keys(HELLO_ACTION)
             if keys:
                 return " ou ".join(key_label(k) for k in keys)
+        if self.cinnamon:
+            accel = cinnamon.binding()
+            return cinnamon.label(accel) if accel else "aucun : choisis une combinaison"
         if self.state == "bound":
             return self.trigger_description or label(settings.hotkey)
         if self.state == "unavailable":

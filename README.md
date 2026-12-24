@@ -156,6 +156,11 @@ rendre Alt Espace à KRunner, il suffit de l'y réattribuer. Choisir une autre c
 du panneau ou dans les réglages la reprend de la même façon. Le raccourci ne fonctionne que pendant que Hello tourne :
 lance-le à l'ouverture de session (Réglages › Général, ou `login` dans le panneau).
 
+Cinnamon (Linux Mint) n'a pas ce portail : au premier lancement, Hello s'ajoute lui-même aux raccourcis
+personnalisés (**Paramètres système › Clavier › Raccourcis › Raccourcis personnalisés**). Alt Espace y ouvrait le
+menu de la fenêtre : Hello le reprend. Là, le raccourci lance aussi Hello s'il ne tourne pas, et
+`./install.sh uninstall` le retire.
+
 Sans portail, n'importe quel gestionnaire de raccourcis peut lancer `hello --toggle`.
 
 ```sh

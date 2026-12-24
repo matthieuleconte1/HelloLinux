@@ -16,6 +16,7 @@ os.environ["XDG_CONFIG_HOME"] = os.path.join(_tmp, "config")
 os.environ["XDG_DATA_HOME"] = os.path.join(_tmp, "data")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from hello import cinnamon  # noqa: E402
 from hello import fuzzy, shell, usage  # noqa: E402
 from hello.clipboard import ClipEntry  # noqa: E402
 from hello.colors import StoredColor  # noqa: E402
@@ -186,6 +187,24 @@ class DataTests(unittest.TestCase):
         flags = GlyphIndex.search("allemagne", "emoji")
         self.assertEqual(flags[0].char, "🇩🇪")
         self.assertEqual(GlyphIndex.search("→", "all")[0].char, "→")
+
+
+class CinnamonTests(unittest.TestCase):
+    def test_accelerators(self):
+        self.assertEqual(cinnamon.accelerator("CTRL+ALT+space"), "<Control><Alt>space")
+        self.assertEqual(cinnamon.label("<Super>r"), "Super R")
+        self.assertTrue(cinnamon.same("<Primary><Alt>space", "<Alt><Control>space"))
+        self.assertFalse(cinnamon.same("<Shift><Alt>space", "<Alt>space"))
+        self.assertFalse(cinnamon.same("XF86Keyboard", "<Alt>space"))
+
+    def test_entries(self):
+        self.assertEqual(cinnamon.free_id(["custom0", "__dummy__", "custom2"]), "custom1")
+        self.assertEqual(cinnamon.touched(["custom0"]), ["custom0", "__dummy__"])
+        self.assertEqual(cinnamon.touched(["custom0", "__dummy__"]), ["custom0"])
+
+    def test_recognizes_our_command(self):
+        self.assertTrue(cinnamon.is_ours("'/home/a b/hello' --toggle") and cinnamon.is_ours("hello --toggle"))
+        self.assertFalse(cinnamon.is_ours("xhello --toggle") or cinnamon.is_ours("hello --quit") or cinnamon.is_ours("'"))
 
 
 if __name__ == "__main__":

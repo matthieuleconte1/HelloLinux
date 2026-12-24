@@ -5,6 +5,7 @@ Sous Wayland, la fenêtre est une surface « layer-shell » qui couvre l'écran 
 au-dessus de tout, un clic à côté le referme, et l'agrandissement vers la grille d'applications ne déplace rien."""
 import math
 import os
+import time
 from html import escape
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
@@ -419,7 +420,8 @@ class LauncherWindow(Gtk.ApplicationWindow):
         self.title_label = label("", "hello-title")
         self.title_label.set_hexpand(True)
         self.status = Gtk.Box(spacing=6)
-        self.spinner = Adw.Spinner()
+        # Adw.Spinner date de libadwaita 1.6 ; Linux Mint 22 et Ubuntu 24.04 ont la 1.5.
+        self.spinner = Adw.Spinner() if hasattr(Adw, "Spinner") else Gtk.Spinner(spinning=True)
         self.spinner.set_size_request(16, 16)
 
         self.filter_box = Gtk.Box(spacing=4)
@@ -604,6 +606,7 @@ class LauncherWindow(Gtk.ApplicationWindow):
 
     def _focus_changed(self, *_):
         if not self.is_active() and self.get_visible():
+            self.c.blurred_at = time.monotonic()
             self.c.hide(away=True)
 
     def _clicked(self, gesture, _n, x, y):

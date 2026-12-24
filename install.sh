@@ -38,6 +38,7 @@ fi
 
 if [[ "${1:-}" == "uninstall" ]]; then
     "$BIN_DIR/hello" --quit 2>/dev/null || true
+    PYTHONPATH="$PWD" python3 -m hello.cinnamon remove 2>/dev/null || true
     rm -f "$BIN_DIR/hello" "$APPS_DIR/$APP_ID.desktop" "$ICON_DIR/$APP_ID.svg" "$AUTOSTART"
     echo "✓ Hello retiré"
     exit 0
@@ -59,7 +60,10 @@ if (( ${#missing[@]} )); then
     if command -v pacman >/dev/null; then
         echo "  sudo pacman -S --needed python-gobject gtk4 libadwaita gtk4-layer-shell wl-clipboard python-numpy"
     elif command -v apt >/dev/null; then
-        echo "  sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtk4layershell-1.0 wl-clipboard python3-numpy"
+        # Absent d'Ubuntu 24.04 et de Linux Mint 22 : apt refuserait toute la commande.
+        layer=""
+        apt-cache show gir1.2-gtk4layershell-1.0 >/dev/null 2>&1 && layer=" gir1.2-gtk4layershell-1.0"
+        echo "  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1$layer wl-clipboard python3-numpy"
     elif command -v dnf >/dev/null; then
         echo "  sudo dnf install python3-gobject gtk4 libadwaita gtk4-layer-shell wl-clipboard python3-numpy"
     fi
@@ -91,4 +95,4 @@ if [[ "${1:-}" == "--update" ]]; then
     exit 0
 fi
 setsid "$BIN_DIR/hello" >/dev/null 2>&1 < /dev/null &
-echo "✓ lancé — la première fois, le bureau demande de confirmer le raccourci (Alt Espace : sur Plasma, il est repris à KRunner, qui garde Alt F2)"
+echo "✓ lancé — la première fois, le bureau demande de confirmer le raccourci (Alt Espace : sur Plasma, il est repris à KRunner, qui garde Alt F2 ; sur Cinnamon, au menu de la fenêtre)"

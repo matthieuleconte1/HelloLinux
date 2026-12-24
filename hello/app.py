@@ -45,6 +45,7 @@ class HelloApp(Adw.Application):
         self.started = False
         self.visible = False
         self.resume_until = 0
+        self.blurred_at = 0   # dernière fermeture due à la perte du focus
         self.last_reveal = 0
         self.panel_mode_cached = None
         self.autostart_path = AUTOSTART
@@ -206,7 +207,15 @@ class HelloApp(Adw.Application):
         return self.window._panel_w if self.window else 760
 
     def toggle(self):
-        self.hide() if self.visible else self.show()
+        # Sous X11, le bureau capture le clavier quand on appuie sur le raccourci : Hello perd le focus et se
+        # ferme juste avant de recevoir « --toggle ». Ce même appui ne doit pas le rouvrir.
+        blurred, self.blurred_at = time.monotonic() - self.blurred_at < 1, 0
+        if self.visible:
+            self.hide()
+        elif blurred:
+            self.resume_until = 0
+        else:
+            self.show()
 
     def show(self, mode="root"):
         self._start()
